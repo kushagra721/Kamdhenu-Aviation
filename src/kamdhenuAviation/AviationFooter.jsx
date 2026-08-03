@@ -8,6 +8,7 @@ import Divider from '@mui/material/Divider';
 import Link from '@mui/material/Link';
 import AviationLogo from './AviationLogo';
 import { scrollToSection } from './aviationShared';
+import KamdhenuFooter from '../kamdhenu/components/KamdhenuFooter.jsx';
 
 const QUICK_LINKS = [
   { label: 'About', id: 'about' },
@@ -108,9 +109,7 @@ export default function AviationFooter() {
           <Typography sx={{ color: 'rgba(255,255,255,0.6)', fontSize: 14 }}>
             © {year} Kamdhenu Aviation. All rights reserved.
           </Typography>
-          <Typography sx={{ color: 'rgba(255,255,255,0.45)', fontSize: 13 }}>
-            Powered by Kamdhenu
-          </Typography>
+          <KamdhenuFooter label="Powered by" variant="dark" className="kerp-footer--inline" />
         </Stack>
       </Container>
     </Box>

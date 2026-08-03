@@ -221,6 +221,61 @@ export default function KamdhenuPoDetailPage() {
         </div>
       </div>
 
+      {/* Progress Quantity / Percentage — computed server-side from job work
+          entries (see kamdhenuPo.service.js#shapePo), so they move on their
+          own after every job work submission. */}
+      <div className="panel kerp-progress-cards">
+        <div className="kerp-progress-card">
+          <span className="kerp-progress-card__label">Work Order Quantity</span>
+          <span className="kerp-progress-card__value">{fmtQty(po.totalQty)}</span>
+        </div>
+        <div className="kerp-progress-card">
+          <span className="kerp-progress-card__label">Progress Quantity</span>
+          <span className="kerp-progress-card__value">{fmtQty(po.progressQty ?? po.totalDoneQty)}</span>
+        </div>
+        <div className="kerp-progress-card">
+          <span className="kerp-progress-card__label">Progress Percentage</span>
+          <span className="kerp-progress-card__value">{po.progressPercent ?? po.donePercent}%</span>
+        </div>
+      </div>
+
+      {/* Material Stock for this work order — IN, OUT and the balance, straight
+          from the stock ledger, so it always agrees with the Material Stock
+          page rather than being recomputed here. */}
+      <div className="panel">
+        <div className="panel__head">
+          <h2 className="panel__title">Material Stock</h2>
+        </div>
+        {(po.materialStock || []).length === 0 ? (
+          <div className="panel__empty">No material movement recorded against this work order yet.</div>
+        ) : (
+          <div className="table-wrap kerp-mini-table">
+            <table className="task-table">
+              <thead>
+                <tr>
+                  <th>Material</th>
+                  <th>Code</th>
+                  <th>IN Qty</th>
+                  <th>OUT Qty</th>
+                  <th>Stock Quantity</th>
+                </tr>
+              </thead>
+              <tbody>
+                {po.materialStock.map((m) => (
+                  <tr key={m.materialId} className="kerp-table__row--static">
+                    <td className="task-table__name">{m.materialName}</td>
+                    <td>{m.materialCode || '—'}</td>
+                    <td>{fmtQty(m.inQty)}</td>
+                    <td>{fmtQty(m.outQty)}</td>
+                    <td>{fmtQty(m.currentQty)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       <div className="panel">
         <div className="panel__head">
           <h2 className="panel__title">Material IN against this Work Order</h2>

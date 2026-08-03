@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 (API 31) replaced the old "window background as splash" approach
+  with a system splash screen that ignores `android:background` entirely and
+  falls back to the LAUNCHER ICON unless these attributes are set — which is
+  exactly why the Kamdhenu splash was showing the generic app icon.
+
+  values/styles.xml keeps the drawable-based splash for API < 31.
+-->
+<resources>
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:windowSplashScreenBackground">@color/kamdhenuSplashBackground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/kamdhenu_splash_icon</item>
+        <!-- Hand over to the normal app theme once the WebView is ready. -->
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>

@@ -9874,6 +9874,105 @@ a.btn {
   min-width: 0;
 }
 
+/* Kamdhenu sign-in card: the logo mark stands in for the wordmark heading. */
+.kav-auth__logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+/* Work Order progress figures — three equal tiles, stacking on phones so the
+   numbers never shrink to fit. */
+.kerp-progress-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px;
+}
+
+.kerp-progress-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kerp-progress-card__label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.kerp-progress-card__value {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+@media (max-width: 720px) {
+  .kerp-progress-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* "Managed by Kamdhenu Paints" — Kamdhenu portal only (KamdhenuLayout). Wraps
+   to two lines on narrow screens rather than shrinking the logo to illegible. */
+.kerp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 32px;
+  padding: 18px 12px 4px;
+  border-top: 1px solid var(--border);
+}
+
+/* Sitting inside an existing card or footer band (staff login, Aviation
+   landing) — no divider of its own and no extra top gap. */
+.kerp-footer--inline {
+  margin-top: 14px;
+  padding: 0;
+  border-top: 0;
+}
+
+.kerp-footer__text {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* On the landing page's dark band `--text-muted` is near-invisible. */
+.kerp-footer--dark .kerp-footer__text {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* The logo artwork has a solid white background, which on the dark band would
+   otherwise read as a stray white rectangle. Padding + a radius turn it into a
+   deliberate chip instead of a cut-out. */
+.kerp-footer--dark .kerp-footer__logo {
+  background: #fff;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.kerp-footer__link {
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+  border-radius: var(--radius-sm);
+}
+
+.kerp-footer__link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.kerp-footer__logo {
+  height: 30px;
+  width: auto;
+  max-width: 100%;
+}
+
 .kerp-backdrop {
   display: none;
 }

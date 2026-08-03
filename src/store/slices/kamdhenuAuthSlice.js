@@ -20,6 +20,23 @@ export const verifyKamdhenuOtp = createAsyncThunk('kamdhenuAuth/verifyOtp', asyn
   return res;
 });
 
+// --- Worker sign-in: mobile + OTP (the mobile app's default lane) ----------
+// Same session shape as the email lanes above, so everything downstream —
+// the token store, the guards, the role tiers — is identical; only the
+// identifier differs.
+export const requestKamdhenuMobileOtp = createAsyncThunk('kamdhenuAuth/requestMobileOtp', async (mobile) => {
+  return kamdhenuApi.worker.requestOtp(mobile);
+});
+
+export const verifyKamdhenuMobileOtp = createAsyncThunk(
+  'kamdhenuAuth/verifyMobileOtp',
+  async ({ mobile, code }) => {
+    const res = await kamdhenuApi.worker.verifyOtp(mobile, code);
+    kamdhenuTokenStore.set(res.token);
+    return res;
+  }
+);
+
 const decodeJwtPayload = (token) => {
   try {
     const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -103,6 +120,9 @@ const kamdhenuAuthSlice = createSlice({
       })
       // Unlike the two login cases, this one's payload IS the admin — it's
       // assembled from the token plus /auth/me, not a login response envelope.
+      .addCase(verifyKamdhenuMobileOtp.fulfilled, (state, action) => {
+        state.kamdhenuAdmin = action.payload.kamdhenuAdmin;
+      })
       .addCase(restoreKamdhenuSession.fulfilled, (state, action) => {
         state.kamdhenuAdmin = action.payload;
       })

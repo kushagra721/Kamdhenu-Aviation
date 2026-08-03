@@ -73,28 +73,6 @@ export const kamdhenuTokenStore = {
   clear: () => localStorage.removeItem(KAMDHENU_TOKEN_KEY),
 };
 
-// The tenant the **mobile app** is signed in to, chosen once by company code
-// on first launch (see pages/CompanyCodePage.jsx). Persisted so every later
-// launch — and every request below — carries the right tenant without asking
-// again. Never written by the web app, which resolves its tenant from the
-// hostname instead; `companyStore.get()` returning null there is what keeps
-// the web behaviour untouched.
-const COMPANY_KEY = 'taskpro_company';
-
-export const companyStore = {
-  get: () => {
-    try {
-      const raw = localStorage.getItem(COMPANY_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      // Corrupt/partial value from an interrupted write — treat as "not set"
-      // so the app falls back to asking for the code rather than crashing.
-      return null;
-    }
-  },
-  set: (company) => localStorage.setItem(COMPANY_KEY, JSON.stringify(company)),
-  clear: () => localStorage.removeItem(COMPANY_KEY),
-};
 
 /**
  * Absolute URL for a server-rendered document (invoice/receipt), from the
@@ -130,11 +108,6 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
     // organization.controller.js#create.
     'X-App-Host': window.location.hostname,
   };
-  // Mobile only. The backend prefers this over X-App-Host when present, so a
-  // native app identifies its tenant explicitly instead of by a hostname it
-  // doesn't meaningfully have. Absent in the browser, where nothing sets it.
-  const company = companyStore.get();
-  if (company?.companyCode) headers['X-Company-Code'] = company.companyCode;
 
   if (auth) {
     const token = tokenStore.get();
@@ -235,6 +208,20 @@ export const kamdhenuApi = {
   verifyOtp: (email, code) =>
     kamdhenuRequest('/auth/verify', { method: 'POST', body: { email, code }, auth: false }),
   me: () => kamdhenuRequest('/auth/me'),
+
+  // Worker (Supervisor/Painter) sign-in used by the MOBILE app: mobile + OTP.
+  // A separate lane from the admin's email login above — see the backend's
+  // kamdhenuAuth.service.js for why the two OTP purposes never cross.
+  worker: {
+    requestOtp: (mobile) =>
+      kamdhenuRequest('/auth/worker/login', { method: 'POST', body: { mobile }, auth: false }),
+    verifyOtp: (mobile, code) =>
+      kamdhenuRequest('/auth/worker/verify', { method: 'POST', body: { mobile, code }, auth: false }),
+  },
+
+  // Equipment Progress — one row per physical unit (serial), derived from job
+  // work units, so it always reflects current job work activity.
+  equipmentProgress: (params) => kamdhenuRequest(`/equipment-progress${qs(params)}`),
 
   // ---- Kamdhenu Construction ERP (routes verified against
   // TaskProApi/src/routes/kamdhenu.routes.js) ----
@@ -347,7 +334,6 @@ export const kamdhenuApi = {
 export const authApi = {
   // Mobile step 1 — resolve a company code to its tenant before any login.
   // Encoded because the user types it freely; the server normalises it anyway.
-  company: (code) => request(`/auth/company/${encodeURIComponent(code)}`, { auth: false }),
   signup: (payload) => request('/auth/signup', { method: 'POST', body: payload, auth: false }),
   login: (payload) => request('/auth/login', { method: 'POST', body: payload, auth: false }),
   loginWithPassword: (payload) => request('/auth/login/password', { method: 'POST', body: payload, auth: false }),

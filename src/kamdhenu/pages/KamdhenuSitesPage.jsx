@@ -19,6 +19,7 @@ export default function KamdhenuSitesPage() {
 
   const [modal, setModal] = useState(null); // null | { site? }
   const [siteName, setSiteName] = useState('');
+  const [clientName, setClientName] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [deleting, setDeleting] = useState(null); // site row
@@ -53,12 +54,14 @@ export default function KamdhenuSitesPage() {
 
   const openAdd = () => {
     setSiteName('');
+    setClientName('');
     setFormError('');
     setModal({});
   };
 
   const openEdit = (site) => {
     setSiteName(site.siteName || '');
+    setClientName(site.clientName || '');
     setFormError('');
     setModal({ site });
   };
@@ -68,10 +71,10 @@ export default function KamdhenuSitesPage() {
     setFormError('');
     try {
       if (modal.site) {
-        await kamdhenuApi.sites.update(modal.site.id, { siteName });
+        await kamdhenuApi.sites.update(modal.site.id, { siteName, clientName });
         toast.success('Site updated');
       } else {
-        await kamdhenuApi.sites.create({ siteName });
+        await kamdhenuApi.sites.create({ siteName, clientName });
         toast.success('Site created');
       }
       setModal(null);
@@ -99,6 +102,7 @@ export default function KamdhenuSitesPage() {
 
   const columns = [
     { key: 'siteName', label: 'Site Name', render: (r) => <span className="task-table__name">{r.siteName}</span> },
+    { key: 'clientName', label: 'Client Name', render: (r) => r.clientName || '—' },
     { key: 'createdAt', label: 'Created', render: (r) => fmtDate(r.createdAt) },
   ];
 
@@ -148,12 +152,26 @@ export default function KamdhenuSitesPage() {
         onClose={() => setModal(null)}
         onSubmit={submit}
         submitting={saving}
+        canSubmit={!!siteName.trim() && !!clientName.trim()}
         error={formError}
         submitLabel={modal?.site ? 'Save changes' : 'Create site'}
       >
         <div className="field">
-          <label className="field__label">Site name</label>
+          <label className="field__label">
+            Site name <span className="req">*</span>
+          </label>
           <input className="input" value={siteName} onChange={(e) => setSiteName(e.target.value)} autoFocus />
+        </div>
+        <div className="field">
+          <label className="field__label">
+            Client name <span className="req">*</span>
+          </label>
+          <input
+            className="input"
+            value={clientName}
+            onChange={(e) => setClientName(e.target.value)}
+            placeholder="Who this site is being built for"
+          />
         </div>
       </KamdhenuFormModal>
 

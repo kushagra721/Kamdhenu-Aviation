@@ -1,6 +1,6 @@
 {
-  "appId": "com.taskpro.app",
-  "appName": "TaskPro",
+  "appId": "com.kamdhenuaviation.app",
+  "appName": "Kamdhenu Aviation",
   "webDir": "dist",
   "server": {
     "androidScheme": "http"

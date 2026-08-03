@@ -12,7 +12,6 @@ import projectReducer from './slices/projectSlice.js';
 import clientReducer from './slices/clientSlice.js';
 import platformAuthReducer from './slices/platformAuthSlice.js';
 import kamdhenuAuthReducer from './slices/kamdhenuAuthSlice.js';
-import { socketMiddleware } from './socketMiddleware.js';
 
 export const store = configureStore({
   reducer: {
@@ -30,5 +29,4 @@ export const store = configureStore({
     platformAuth: platformAuthReducer,
     kamdhenuAuth: kamdhenuAuthReducer,
   },
-  middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(socketMiddleware),
 });

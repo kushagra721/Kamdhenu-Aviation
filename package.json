@@ -1,9 +1,9 @@
 {
-  "name": "task-pro-react",
+  "name": "kamdhenu-aviation-react",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Task Pro — modern responsive web app (Vite + React)",
+  "description": "Kamdhenu Aviation \u2014 ERP portal + public site (Vite + React)",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
@@ -22,8 +22,7 @@
     "react-dom": "^18.3.1",
     "react-redux": "^9.3.0",
     "react-router-dom": "^6.26.2",
-    "recharts": "^3.9.2",
-    "socket.io-client": "^4.8.3"
+    "recharts": "^3.9.2"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",

@@ -19,6 +19,7 @@ import KamdhenuMaterialInFormPage from './pages/KamdhenuMaterialInFormPage.jsx';
 import KamdhenuMaterialOutListPage from './pages/KamdhenuMaterialOutListPage.jsx';
 import KamdhenuMaterialOutFormPage from './pages/KamdhenuMaterialOutFormPage.jsx';
 import KamdhenuJobWorkViewPage from './pages/KamdhenuJobWorkViewPage.jsx';
+import KamdhenuEquipmentProgressPage from './pages/KamdhenuEquipmentProgressPage.jsx';
 import KamdhenuStockPage from './pages/KamdhenuStockPage.jsx';
 import KamdhenuReportsPage from './pages/KamdhenuReportsPage.jsx';
 import KamdhenuSettingsPage from './pages/KamdhenuSettingsPage.jsx';
@@ -64,6 +65,11 @@ export default function KamdhenuApp({ nativeEntryPath }) {
         <Route path="job-works" element={adminOrSupervisor(<KamdhenuJobWorkListPage />)} />
         <Route path="job-works/new" element={adminOrSupervisor(<KamdhenuJobWorkFormPage />)} />
         <Route path="job-works/:id" element={adminOrSupervisor(<KamdhenuJobWorkViewPage />)} />
+
+        {/* Equipment Progress — read-only, derived from job work units, so it
+            is open to every signed-in role (the service scopes staff to their
+            own site). */}
+        <Route path="equipment-progress" element={<KamdhenuEquipmentProgressPage />} />
 
         {/* Masters — ADMIN only */}
         <Route path="sites" element={adminOnly(<KamdhenuSitesPage />)} />

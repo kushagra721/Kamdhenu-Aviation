@@ -10,7 +10,7 @@ const CARDS = [
   { key: 'totalMaterials', label: 'Total Materials', accent: 'emerald' },
   { key: 'totalMembers', label: 'Total Members', accent: 'emerald' },
   { key: 'totalJobWorks', label: 'Total Job Works', accent: 'violet' },
-  { key: 'lowStockMaterials', label: 'Low Stock Materials', accent: 'amber' },
+  { key: 'outOfStockMaterials', label: 'Out of Stock Materials', accent: 'amber' },
   { key: 'pendingPoQty', label: 'Pending WO Quantity', accent: 'amber', format: fmtQty },
 ];
 
@@ -74,7 +74,7 @@ export default function KamdhenuDashboardPage() {
 
   const cards = data?.cards || {};
   const recentJobWorks = data?.recentJobWorks || [];
-  const lowStockMaterials = data?.lowStockMaterials || [];
+  const outOfStockMaterials = data?.outOfStockMaterials || [];
   const latestPoStatus = data?.latestPoStatus || [];
   const siteWiseProgress = data?.siteWiseProgress || [];
 
@@ -133,10 +133,10 @@ export default function KamdhenuDashboardPage() {
 
         <section className="panel">
           <div className="panel__head">
-            <h2 className="panel__title">Low Stock Materials</h2>
+            <h2 className="panel__title">Out of Stock Materials</h2>
           </div>
-          {lowStockMaterials.length === 0 ? (
-            <div className="panel__empty">All materials are above minimum stock.</div>
+          {outOfStockMaterials.length === 0 ? (
+            <div className="panel__empty">Every material has stock in hand.</div>
           ) : (
             <div className="table-wrap kerp-mini-table">
               <table className="task-table">
@@ -145,23 +145,17 @@ export default function KamdhenuDashboardPage() {
                     <th>Material</th>
                     <th>Site</th>
                     <th>Stock</th>
-                    <th>Min</th>
                     <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {lowStockMaterials.map((r, i) => (
+                  {outOfStockMaterials.map((r, i) => (
                     <tr key={`${r.materialId}-${r.siteId || i}`} className="kerp-table__row--static">
                       <td className="task-table__name">{r.materialName}</td>
                       <td>{r.siteName || 'All sites'}</td>
                       <td>{fmtQty(r.currentQty)}</td>
-                      <td>{fmtQty(r.minQty)}</td>
                       <td>
-                        <span
-                          className={`tag ${r.status === 'OUT_OF_STOCK' ? 'kerp-tag--danger' : 'kerp-tag--warn'}`}
-                        >
-                          {r.status === 'OUT_OF_STOCK' ? 'OUT' : 'LOW'}
-                        </span>
+                        <span className="tag kerp-tag--danger">OUT</span>
                       </td>
                     </tr>
                   ))}

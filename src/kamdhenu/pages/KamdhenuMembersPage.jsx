@@ -167,7 +167,14 @@ export default function KamdhenuMembersPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search members…"
         emptyText="No members yet — add the first one."
-        actions={(row) => (
+        actions={(row) =>
+          // The platform admin is merged into this list from `kamdhenu_admins`
+          // so the account people sign in with is visible — but it isn't a
+          // member row, so the member CRUD endpoints can't act on it. No
+          // buttons rather than buttons that would 404.
+          row.isAdmin ? (
+            <span className="muted">—</span>
+          ) : (
           <>
             <button type="button" className="icon-btn" title="Edit" onClick={() => openEdit(row)}>
               <EditIcon size={15} />
@@ -181,7 +188,8 @@ export default function KamdhenuMembersPage() {
               <TrashIcon size={15} />
             </button>
           </>
-        )}
+          )
+        }
       />
 
       <KamdhenuFormModal

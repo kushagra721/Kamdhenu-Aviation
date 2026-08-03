@@ -20,7 +20,6 @@ const EXPORT_COLUMNS = [
   { key: 'inQty', label: 'IN Qty' },
   { key: 'outQty', label: 'OUT Qty' },
   { key: 'currentQty', label: 'Stock Qty' },
-  { key: 'minQty', label: 'Min Stock' },
   { key: 'status', label: 'Status' },
 ];
 
@@ -39,7 +38,7 @@ export default function KamdhenuStockPage() {
   const [poId, setPoId] = useState('');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
-  const [lowOnly, setLowOnly] = useState(false);
+  const [outOnly, setOutOnly] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +70,7 @@ export default function KamdhenuStockPage() {
     (async () => {
       setLoading(true);
       try {
-        const res = await kamdhenuApi.stock({ siteId, poId, q, lowOnly: lowOnly ? 1 : undefined });
+        const res = await kamdhenuApi.stock({ siteId, poId, q, outOnly: outOnly ? 1 : undefined });
         if (!cancelled) setRows(res.stock || []);
       } catch (err) {
         if (!cancelled) toast.error(err.message || 'Could not load stock');
@@ -83,10 +82,10 @@ export default function KamdhenuStockPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [siteId, poId, q, lowOnly]);
+  }, [siteId, poId, q, outOnly]);
 
   const showSiteColumn = !siteId && !poId;
-  const lowRows = rows.filter((r) => r.status !== 'OK');
+  const outRows = rows.filter((r) => r.status !== 'OK');
 
   return (
     <div className="page">
@@ -149,16 +148,16 @@ export default function KamdhenuStockPage() {
           />
         </div>
         <label className="kerp-filter-bar__check">
-          <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
-          Low stock only
+          <input type="checkbox" checked={outOnly} onChange={(e) => setOutOnly(e.target.checked)} />
+          Out of stock only
         </label>
       </div>
 
-      {!loading && lowRows.length > 0 && (
+      {!loading && outRows.length > 0 && (
         <div className="kerp-low-banner" role="alert">
-          <span className="kerp-low-banner__title">Low Stock Warning</span>
+          <span className="kerp-low-banner__title">Out of Stock</span>
           <span className="kerp-low-banner__names">
-            {lowRows
+            {outRows
               .map((r) => `${r.materialName}${r.siteName ? ` (${r.siteName})` : ''}`)
               .join(', ')}
           </span>
@@ -204,10 +203,6 @@ export default function KamdhenuStockPage() {
                   <span className="kerp-card__value">{fmtQty(r.currentQty)}</span>
                 </div>
                 <div className="kerp-card__row">
-                  <span className="kerp-card__label">Minimum Stock</span>
-                  <span className="kerp-card__value">{fmtQty(r.minQty)}</span>
-                </div>
-                <div className="kerp-card__row">
                   <span className="kerp-card__label">Status</span>
                   <span className="kerp-card__value">
                     <span className={`tag ${STOCK_TAG[r.status] || ''}`}>{r.status}</span>
@@ -227,7 +222,6 @@ export default function KamdhenuStockPage() {
                   <th>IN Qty</th>
                   <th>OUT Qty</th>
                   <th>Stock Quantity</th>
-                  <th>Minimum Stock</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -240,7 +234,6 @@ export default function KamdhenuStockPage() {
                     <td>{fmtQty(r.inQty)}</td>
                     <td>{fmtQty(r.outQty)}</td>
                     <td>{fmtQty(r.currentQty)}</td>
-                    <td>{fmtQty(r.minQty)}</td>
                     <td>
                       <span className={`tag ${STOCK_TAG[r.status] || ''}`}>{r.status}</span>
                     </td>

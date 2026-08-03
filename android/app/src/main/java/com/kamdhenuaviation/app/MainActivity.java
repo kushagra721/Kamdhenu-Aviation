@@ -1,4 +1,4 @@
-package com.taskpro.app;
+package com.kamdhenuaviation.app;
 
 import com.getcapacitor.BridgeActivity;
 

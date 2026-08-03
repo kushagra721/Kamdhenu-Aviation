@@ -1,49 +1,23 @@
-import { io } from 'socket.io-client';
+/**
+ * Realtime is intentionally DISABLED in the Kamdhenu Aviation build.
+ *
+ * The Kamdhenu ERP has no live-updating surface — every screen loads its data
+ * on mount and refetches after a write — so the app opens no websocket at all.
+ * This module is a no-op shim rather than a deletion because the Task Pro
+ * screens this project was forked from still import these helpers; keeping the
+ * exports lets those files compile while guaranteeing nothing connects, and
+ * drops `socket.io-client` from the bundle entirely.
+ *
+ * If realtime is ever wanted here, restore the implementation from the
+ * TaskProReact project rather than reinventing it.
+ */
+const noop = () => {};
 
-// Derive the socket origin from the API URL (strip the trailing /api).
-const SOCKET_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(
-  /\/api\/?$/,
-  ''
-);
-
-let socket = null;
-
-export const connectSocket = (token) => {
-  if (socket) socket.disconnect();
-  socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket'] });
-  return socket;
-};
-
-export const getSocket = () => socket;
-
-export const disconnectSocket = () => {
-  if (socket) {
-    socket.disconnect();
-    socket = null;
-  }
-};
-
-/** Join an org room (used after switching org or accepting an invite). */
-export const joinOrgRoom = (orgId) => {
-  if (socket && orgId) socket.emit('org:join', orgId);
-};
-
-/** Join/leave a channel room while viewing it. */
-export const joinGroupRoom = (groupId) => {
-  if (socket && groupId) socket.emit('group:join', groupId);
-};
-
-export const leaveGroupRoom = (groupId) => {
-  if (socket && groupId) socket.emit('group:leave', groupId);
-};
-
-/** Ephemeral typing indicator — not persisted. Rebroadcast to the group room
- *  (for anyone with the chat open) *and* the org room (so the Chats list can
- *  show a live "typing…" preview even for a chat that isn't currently open). */
-export const sendTypingStart = (groupId, orgId) => {
-  if (socket && groupId) socket.emit('typing:start', { groupId, orgId });
-};
-
-export const sendTypingStop = (groupId, orgId) => {
-  if (socket && groupId) socket.emit('typing:stop', { groupId, orgId });
-};
+export const connectSocket = noop;
+export const getSocket = () => null;
+export const disconnectSocket = noop;
+export const joinOrgRoom = noop;
+export const joinGroupRoom = noop;
+export const leaveGroupRoom = noop;
+export const sendTypingStart = noop;
+export const sendTypingStop = noop;

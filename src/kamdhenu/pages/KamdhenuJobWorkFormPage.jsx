@@ -188,6 +188,21 @@ export default function KamdhenuJobWorkFormPage() {
       return;
     }
 
+    // Duplicate serials within this form. Compared case-insensitively to match
+    // the server's own rule, so the UI can't accept a pair the API will reject.
+    const seen = new Map();
+    const dupes = [];
+    units.forEach((u, i) => {
+      const key = u.serialNumber.trim().toLowerCase();
+      if (seen.has(key)) dupes.push(i);
+      else seen.set(key, i);
+    });
+    if (dupes.length) {
+      setUnitErrors(dupes);
+      setFormError('Each equipment unit needs its own serial number — the highlighted units repeat one.');
+      return;
+    }
+
     setSaving(true);
     setFormError('');
     const payload = {

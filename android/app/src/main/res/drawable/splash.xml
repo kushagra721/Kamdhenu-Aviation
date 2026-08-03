@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Launch splash: the Kamdhenu "K" centred on white.
+
+  Replaces the generated per-density splash.png set (deleted) — a layer-list
+  over a vector scales to every screen without a folder of bitmaps, and can't
+  go blurry. Referenced by AppTheme.NoActionBarLaunch in values/styles.xml.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/kamdhenuSplashBackground" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/kamdhenu_logo" />
+    </item>
+</layer-list>

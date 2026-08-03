@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Splash background. White so the blue "K" badge reads the same as it
+         does on the login screen the splash hands over to. -->
+    <color name="kamdhenuSplashBackground">#FFFFFFFF</color>
+</resources>

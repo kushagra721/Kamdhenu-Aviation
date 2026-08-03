@@ -12,7 +12,6 @@ const EMPTY_FORM = {
   materialName: '',
   materialCode: '',
   categoryId: '',
-  minStock: '',
 };
 
 export default function KamdhenuMaterialsPage() {
@@ -97,7 +96,6 @@ export default function KamdhenuMaterialsPage() {
       materialName: material.materialName || '',
       materialCode: material.materialCode || '',
       categoryId: material.categoryId || '',
-      minStock: material.minStock ?? '',
     });
     setFormError('');
     setShowNewCategory(false);
@@ -112,7 +110,6 @@ export default function KamdhenuMaterialsPage() {
       const payload = {
         ...form,
         categoryId: form.categoryId || null,
-        minStock: form.minStock === '' ? 0 : Number(form.minStock),
       };
       if (modal.material) {
         await kamdhenuApi.materials.update(modal.material.id, payload);
@@ -187,7 +184,6 @@ export default function KamdhenuMaterialsPage() {
     },
     { key: 'materialCode', label: 'Code' },
     { key: 'categoryName', label: 'Category', render: (r) => r.categoryName || '—' },
-    { key: 'minStock', label: 'Min Stock', render: (r) => fmtQty(r.minStock) },
   ];
 
   return (
@@ -291,17 +287,6 @@ export default function KamdhenuMaterialsPage() {
               + New category
             </button>
           )}
-        </div>
-        <div className="field">
-          <label className="field__label">Minimum stock</label>
-          <input
-            className="input"
-            type="number"
-            min="0"
-            step="any"
-            value={form.minStock}
-            onChange={setField('minStock')}
-          />
         </div>
       </KamdhenuFormModal>
 

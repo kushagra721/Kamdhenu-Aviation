@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import KamdhenuFooter from './components/KamdhenuFooter.jsx';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   kamdhenuLogout,
@@ -33,8 +34,15 @@ const ALL = ['ADMIN', 'SUPERVISOR', 'MEMBER'];
  *  and disappear entirely when none remain. */
 const NAV = [
   { type: 'link', to: '/kamdhenu/dashboard', label: 'Dashboard', Icon: HomeIcon, roles: ALL },
-  { type: 'link', to: '/kamdhenu/job-works', label: 'Job Work', Icon: TaskIcon, roles: ['ADMIN', 'SUPERVISOR'] },
-  { type: 'section', label: 'Admin', roles: ALL },
+  { type: 'link', to: '/kamdhenu/job-works', label: 'Job Work', Icon: TaskIcon, roles: ALL },
+  {
+    type: 'link',
+    to: '/kamdhenu/equipment-progress',
+    label: 'Equipment Progress',
+    Icon: ActivityIcon,
+    roles: ALL,
+  },
+  { type: 'section', label: 'Admin', roles: ['ADMIN'] },
   { type: 'link', to: '/kamdhenu/sites', label: 'Sites', Icon: BuildingIcon, roles: ['ADMIN'] },
   { type: 'link', to: '/kamdhenu/equipment', label: 'Equipment', Icon: ActivityIcon, roles: ['ADMIN'] },
   { type: 'link', to: '/kamdhenu/members', label: 'Members', Icon: GroupsIcon, roles: ['ADMIN'] },
@@ -57,12 +65,12 @@ const NAV = [
     roles: ALL,
     children: [
       { to: '/kamdhenu/materials', label: 'Material Master', roles: ['ADMIN'] },
-      { to: '/kamdhenu/material-in', label: 'Material IN', roles: ['ADMIN', 'SUPERVISOR'] },
-      { to: '/kamdhenu/material-out', label: 'Material OUT', roles: ['ADMIN', 'SUPERVISOR'] },
+      { to: '/kamdhenu/material-in', label: 'Material IN', roles: ALL },
+      { to: '/kamdhenu/material-out', label: 'Material OUT', roles: ALL },
       { to: '/kamdhenu/stock', label: 'Material Stock', roles: ALL },
     ],
   },
-  { type: 'link', to: '/kamdhenu/reports', label: 'Reports', Icon: ReportsIcon, roles: ['ADMIN', 'SUPERVISOR'] },
+  { type: 'link', to: '/kamdhenu/reports', label: 'Reports', Icon: ReportsIcon, roles: ['ADMIN'] },
   { type: 'link', to: '/kamdhenu/settings', label: 'Settings', Icon: SettingsIcon, roles: ['ADMIN'] },
 ];
 
@@ -307,6 +315,7 @@ export default function KamdhenuLayout() {
 
           <main className="kerp-content">
             <Outlet />
+            <KamdhenuFooter />
           </main>
         </div>
       </div>
