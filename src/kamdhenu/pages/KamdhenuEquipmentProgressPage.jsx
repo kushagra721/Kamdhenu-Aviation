@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
+import { CheckIcon } from '../../components/icons.jsx';
 
 const STATUS_TAG = {
   PENDING: 'kerp-tag--warn',
@@ -25,6 +27,7 @@ const STATUSES = ['', 'PENDING', 'IN_PROGRESS', 'DONE'];
  */
 export default function KamdhenuEquipmentProgressPage() {
   const toast = useKamdhenuToast();
+  const navigate = useNavigate();
   const admin = useSelector(selectKamdhenuAdmin);
   const isStaff = admin?.role && admin.role !== 'ADMIN';
 
@@ -33,6 +36,7 @@ export default function KamdhenuEquipmentProgressPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [stats, setStats] = useState(null);
 
   // Staff are locked to their own site server-side; the picker is hidden for
   // them rather than shown with a single, unchangeable option.
@@ -73,6 +77,7 @@ export default function KamdhenuEquipmentProgressPage() {
         if (cancelled) return;
         setRows(res.equipmentProgress || []);
         setTotalPages(res.pagination?.totalPages || 1);
+        setStats(res.stats || null);
       })
       .catch((err) => !cancelled && toast.error(err.message || 'Could not load equipment progress'))
       .finally(() => !cancelled && setLoading(false));
@@ -84,7 +89,27 @@ export default function KamdhenuEquipmentProgressPage() {
 
   const columns = [
     { key: 'startDate', label: 'Start Date', render: (r) => fmtDate(r.startDate) },
-    { key: 'workOrderNumber', label: 'Work Order No.', render: (r) => r.workOrderNumber || '—' },
+    {
+      key: 'workOrderNumber',
+      label: 'Work Order No.',
+      // Opens the work order this unit belongs to — same route the Work Order
+      // list uses, so there's one detail page, not a second copy.
+      render: (r) =>
+        r.workOrderNumber && r.poId ? (
+          <button
+            type="button"
+            className="link-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/kamdhenu/purchase-orders/${r.poId}`);
+            }}
+          >
+            {r.workOrderNumber}
+          </button>
+        ) : (
+          r.workOrderNumber || '—'
+        ),
+    },
     { key: 'siteName', label: 'Site', render: (r) => r.siteName || '—' },
     { key: 'equipmentName', label: 'Equipment', render: (r) => r.equipmentName || '—' },
     {
@@ -97,7 +122,27 @@ export default function KamdhenuEquipmentProgressPage() {
       label: 'Status',
       render: (r) => <span className={`tag ${STATUS_TAG[r.status] || ''}`}>{STATUS_LABEL[r.status] || r.status}</span>,
     },
-    { key: 'jobWorkNumber', label: 'Job Work Number', render: (r) => r.jobWorkNumber || '—' },
+    {
+      key: 'jobWorkNumber',
+      label: 'Job Work Number',
+      // Opens the job work this unit belongs to, where its before/after
+      // pictures are listed.
+      render: (r) =>
+        r.jobWorkNumber && r.jobWorkId ? (
+          <button
+            type="button"
+            className="link-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/kamdhenu/job-works/${r.jobWorkId}`);
+            }}
+          >
+            {r.jobWorkNumber}
+          </button>
+        ) : (
+          r.jobWorkNumber || '—'
+        ),
+    },
   ];
 
   return (
@@ -107,7 +152,43 @@ export default function KamdhenuEquipmentProgressPage() {
           <h1 className="page__title">Equipment Progress</h1>
           <p className="page__subtitle">Every equipment unit by serial number, updated as job work progresses.</p>
         </div>
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={() => navigate('/kamdhenu/equipment-progress/mark-done')}
+        >
+          <CheckIcon size={15} /> Mark As Done
+        </button>
       </div>
+
+      {/* Counts for the current site/search selection — deliberately NOT
+          narrowed by the status filter, so the four cards always add up to
+          Total. Each card also applies its status, so they double as filters. */}
+      {stats && (
+        <div className="kerp-stat-row">
+          {[
+            { key: '', label: 'Total Records', value: stats.total, accent: 'indigo' },
+            { key: 'PENDING', label: 'Pending', value: stats.pending, accent: 'amber' },
+            { key: 'IN_PROGRESS', label: 'In Progress', value: stats.inProgress, accent: 'violet' },
+            { key: 'DONE', label: 'Done', value: stats.done, accent: 'emerald' },
+          ].map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              className={`stat-card kerp-stat-card kerp-stat-card--${c.accent} ${
+                status === c.key ? 'is-active' : ''
+              }`}
+              onClick={() => {
+                setStatus(c.key);
+                setPage(1);
+              }}
+            >
+              <span className="kerp-stat-card__value">{c.value}</span>
+              <span className="kerp-stat-card__label">{c.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="kerp-filter-bar">
         {!isStaff && (

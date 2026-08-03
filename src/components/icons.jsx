@@ -268,6 +268,15 @@ export const CameraIcon = ({ size, ...p }) => (
   </svg>
 );
 
+/** Gallery / picture-library mark — pairs with CameraIcon on the image picker. */
+export const ImageIcon = ({ size, ...p }) => (
+  <svg {...base(size)} {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="8.5" cy="10" r="1.5" />
+    <path d="M21 16l-5-5-4.5 4.5L9 13l-6 6" />
+  </svg>
+);
+
 export const RotateIcon = ({ size, ...p }) => (
   <svg {...base(size)} {...p}>
     <path d="M3 12a9 9 0 1 1 3 6.7" />

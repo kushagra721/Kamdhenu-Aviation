@@ -20,6 +20,7 @@ import KamdhenuMaterialOutListPage from './pages/KamdhenuMaterialOutListPage.jsx
 import KamdhenuMaterialOutFormPage from './pages/KamdhenuMaterialOutFormPage.jsx';
 import KamdhenuJobWorkViewPage from './pages/KamdhenuJobWorkViewPage.jsx';
 import KamdhenuEquipmentProgressPage from './pages/KamdhenuEquipmentProgressPage.jsx';
+import KamdhenuMarkDonePage from './pages/KamdhenuMarkDonePage.jsx';
 import KamdhenuStockPage from './pages/KamdhenuStockPage.jsx';
 import KamdhenuReportsPage from './pages/KamdhenuReportsPage.jsx';
 import KamdhenuSettingsPage from './pages/KamdhenuSettingsPage.jsx';
@@ -70,6 +71,9 @@ export default function KamdhenuApp({ nativeEntryPath }) {
             is open to every signed-in role (the service scopes staff to their
             own site). */}
         <Route path="equipment-progress" element={<KamdhenuEquipmentProgressPage />} />
+        {/* Completing units is a write, so it follows Job Work's permissions
+            rather than Equipment Progress's read-only openness. */}
+        <Route path="equipment-progress/mark-done" element={adminOrSupervisor(<KamdhenuMarkDonePage />)} />
 
         {/* Masters — ADMIN only */}
         <Route path="sites" element={adminOnly(<KamdhenuSitesPage />)} />

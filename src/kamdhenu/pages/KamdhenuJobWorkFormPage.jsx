@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
+import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, TrashIcon } from '../../components/icons.jsx';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const IMAGE_TYPES = ['image/jpeg', 'image/png'];
 
 const emptyUnit = () => ({ serialNumber: '', beforeImageUrl: '' });
 
@@ -155,8 +155,12 @@ export default function KamdhenuJobWorkFormPage() {
     const file = e.target.files?.[0];
     e.target.value = ''; // allow re-picking the same file after remove
     if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) {
-      toast.error('Only JPEG or PNG images are allowed');
+    // Accept any image type, not just an explicit jpeg/png list: a camera
+    // capture can report a vendor mime type (or an empty one) on some Android
+    // devices, and rejecting the photo the user just took would be the worst
+    // possible failure for this flow. The backend still validates.
+    if (file.type && !file.type.startsWith('image/')) {
+      toast.error('Please choose an image file');
       return;
     }
     setUploadingIdx(idx);
@@ -441,16 +445,13 @@ export default function KamdhenuJobWorkFormPage() {
                       </div>
                     ) : (
                       <>
-                        <input
-                          className="input kerp-file-input"
-                          type="file"
-                          accept="image/jpeg,image/png"
-                          capture="environment"
-                          onChange={(e) => onPickUnitFile(idx, e)}
+                        <KamdhenuImagePicker
+                          onPick={(e) => onPickUnitFile(idx, e)}
                           disabled={uploadingIdx !== null}
+                          busy={uploadingIdx === idx}
                         />
                         <span className="kerp-stock-hint">
-                          One image only — the camera opens on mobile; pick a file on desktop.
+                          One image only — take a photo or pick one from the gallery.
                         </span>
                       </>
                     )}

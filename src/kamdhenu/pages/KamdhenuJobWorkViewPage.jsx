@@ -4,6 +4,7 @@ import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon } from '../../components/icons.jsx';
+import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png'];
 
@@ -179,11 +180,13 @@ export default function KamdhenuJobWorkViewPage() {
         </div>
       </div>
 
+      {/* Units — READ ONLY. Completing a unit (uploading its after picture)
+          happens on Equipment Progress → Mark As Done; this page only shows
+          what was recorded, so there is one place that can change a unit's
+          state rather than two. */}
       <div className="panel">
         <div className="panel__head">
-          <h2 className="panel__title">
-            Units ({units.filter((u) => u.status === 'DONE').length}/{units.length} done)
-          </h2>
+          <h2 className="panel__title">Units</h2>
         </div>
         <div className="table-wrap kerp-mini-table">
           <table className="task-table">
@@ -194,54 +197,31 @@ export default function KamdhenuJobWorkViewPage() {
                 <th>After Picture</th>
                 <th>Status</th>
                 <th>Done Date</th>
-                <th>Last Done Date</th>
               </tr>
             </thead>
             <tbody>
               {units.length === 0 ? (
                 <tr className="kerp-table__row--static">
-                  <td colSpan={6}>No units on this job work.</td>
+                  <td colSpan={5} className="muted">
+                    No units recorded on this job work.
+                  </td>
                 </tr>
               ) : (
-                units.map((unit) => (
-                  <tr key={unit.id} className="kerp-table__row--static">
-                    <td className="task-table__name">{unit.serialNumber || '—'}</td>
-                    <td>{thumb(unit.beforeImageUrl, `${unit.serialNumber} before`)}</td>
+                units.map((u) => (
+                  <tr key={u.id} className="kerp-table__row--static">
+                    <td className="task-table__name">{u.serialNumber}</td>
                     <td>
-                      {unit.status === 'DONE' ? (
-                        thumb(unit.afterImageUrl, `${unit.serialNumber} after`)
-                      ) : (
-                        <div className="field" style={{ maxWidth: 240 }}>
-                          <input
-                            className="input kerp-file-input"
-                            type="file"
-                            accept="image/jpeg,image/png"
-                            capture="environment"
-                            title="Upload After Picture (JPEG/PNG)"
-                            onChange={(e) => onPickAfterFile(unit, e)}
-                            disabled={uploadingUnitId !== null}
-                          />
-                          {uploadingUnitId === unit.id ? (
-                            <span className="kerp-stock-hint">
-                              <span className="spinner" /> Uploading &amp; completing…
-                            </span>
-                          ) : (
-                            <span className="kerp-stock-hint">
-                              Uploading the after picture marks this unit as Done.
-                            </span>
-                          )}
-                        </div>
-                      )}
+                      <KamdhenuThumb url={u.beforeImageUrl} alt={`Before ${u.serialNumber}`} />
                     </td>
                     <td>
-                      {unit.status === 'DONE' ? (
-                        <span className="tag tag--success">Done</span>
-                      ) : (
-                        <span className="tag kerp-tag--warn">Pending</span>
-                      )}
+                      <KamdhenuThumb url={u.afterImageUrl} alt={`After ${u.serialNumber}`} />
                     </td>
-                    <td>{unit.doneDate ? fmtDate(unit.doneDate) : '—'}</td>
-                    <td>{unit.lastDoneDate ? fmtDate(unit.lastDoneDate) : '—'}</td>
+                    <td>
+                      <span className={`tag ${u.status === 'DONE' ? 'tag--success' : 'kerp-tag--warn'}`}>
+                        {u.status === 'DONE' ? 'Done' : 'Pending'}
+                      </span>
+                    </td>
+                    <td>{u.doneDate ? fmtDate(u.doneDate) : '—'}</td>
                   </tr>
                 ))
               )}
@@ -249,6 +229,7 @@ export default function KamdhenuJobWorkViewPage() {
           </table>
         </div>
       </div>
+
     </div>
   );
 }

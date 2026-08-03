@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import KamdhenuFooter from './components/KamdhenuFooter.jsx';
+import KamdhenuBottomNav from './components/KamdhenuBottomNav.jsx';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   kamdhenuLogout,
@@ -46,16 +47,15 @@ const NAV = [
   { type: 'link', to: '/kamdhenu/sites', label: 'Sites', Icon: BuildingIcon, roles: ['ADMIN'] },
   { type: 'link', to: '/kamdhenu/equipment', label: 'Equipment', Icon: ActivityIcon, roles: ['ADMIN'] },
   { type: 'link', to: '/kamdhenu/members', label: 'Members', Icon: GroupsIcon, roles: ['ADMIN'] },
+  // Creating a work order is an action ON the list, not a second destination —
+  // the list page owns the "Create Work Order" button.
   {
-    type: 'group',
-    key: 'po',
-    label: 'Work Orders',
+    type: 'link',
+    to: '/kamdhenu/purchase-orders',
+    label: 'Work Order List',
     Icon: ReceiptIcon,
     roles: ['ADMIN'],
-    children: [
-      { to: '/kamdhenu/purchase-orders/new', label: 'Create Work Order', roles: ['ADMIN'] },
-      { to: '/kamdhenu/purchase-orders', label: 'Work Order List', roles: ['ADMIN'], end: true },
-    ],
+    end: true,
   },
   {
     type: 'group',
@@ -132,6 +132,9 @@ export default function KamdhenuLayout() {
   const [openGroups, setOpenGroups] = useState({});
 
   const items = navForRole(role);
+  // Drives the mobile "More" sheet. Purely presentational — the bar and sheet
+  // are CSS-hidden on desktop, so this costs nothing there.
+  const [moreOpen, setMoreOpen] = useState(false);
   const crumbs = crumbsFromPath(location.pathname);
 
   // Auto-expand whichever group owns the current route; close the mobile
@@ -292,7 +295,7 @@ export default function KamdhenuLayout() {
 
             <button
               type="button"
-              className="kerp-theme-btn"
+              className="kerp-theme-btn hide-on-mobile"
               onClick={toggleTheme}
               aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={dark ? 'Light mode' : 'Dark mode'}
@@ -308,7 +311,9 @@ export default function KamdhenuLayout() {
               </span>
             </div>
 
-            <button type="button" className="btn btn--ghost btn--sm" onClick={logout}>
+            {/* Mobile keeps only the identity chip up here — logout moved into
+                the More sheet, per the mobile nav spec. */}
+            <button type="button" className="btn btn--ghost btn--sm hide-on-mobile" onClick={logout}>
               <LogoutIcon size={15} /> Logout
             </button>
           </header>
@@ -317,6 +322,16 @@ export default function KamdhenuLayout() {
             <Outlet />
             <KamdhenuFooter />
           </main>
+
+          <KamdhenuBottomNav
+            items={items}
+            open={moreOpen}
+            onToggle={() => setMoreOpen((v) => !v)}
+            onClose={() => setMoreOpen(false)}
+            onLogout={logout}
+            admin={admin}
+            role={role}
+          />
         </div>
       </div>
     </KamdhenuToastProvider>

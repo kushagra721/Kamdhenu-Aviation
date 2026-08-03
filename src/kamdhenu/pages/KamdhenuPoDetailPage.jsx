@@ -186,10 +186,12 @@ export default function KamdhenuPoDetailPage() {
             <thead>
               <tr>
                 <th>Equipment</th>
-                <th>WO Quantity</th>
-                <th>Done Quantity</th>
+                <th>WO Qty</th>
+                <th>Progress Qty</th>
+                <th>Progress %</th>
+                <th>Done Qty</th>
                 <th>Done %</th>
-                <th>Pending Quantity</th>
+                <th>Pending Qty</th>
                 <th>Pending %</th>
               </tr>
             </thead>
@@ -198,6 +200,11 @@ export default function KamdhenuPoDetailPage() {
                 <tr key={it.id} className="kerp-table__row--static">
                   <td className="task-table__name">{it.equipmentName}</td>
                   <td>{fmtQty(it.quantity)}</td>
+                  {/* Progress = put into production via job work; Done = the
+                      subset actually completed. Pending is WO − Done, so work
+                      that is started but unfinished still reads as pending. */}
+                  <td>{fmtQty(it.startedQty)}</td>
+                  <td>{it.startedPercent}%</td>
                   <td>{fmtQty(it.doneQty)}</td>
                   <td>
                     <KamdhenuProgress percent={it.donePercent} />
@@ -209,6 +216,8 @@ export default function KamdhenuPoDetailPage() {
               <tr className="kerp-table__row--static kerp-rollup-row">
                 <td className="task-table__name">Total</td>
                 <td>{fmtQty(po.totalQty)}</td>
+                <td>{fmtQty(po.totalStartedQty)}</td>
+                <td>{po.progressPercent}%</td>
                 <td>{fmtQty(po.totalDoneQty)}</td>
                 <td>
                   <KamdhenuProgress percent={po.donePercent} />
@@ -218,24 +227,6 @@ export default function KamdhenuPoDetailPage() {
               </tr>
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* Progress Quantity / Percentage — computed server-side from job work
-          entries (see kamdhenuPo.service.js#shapePo), so they move on their
-          own after every job work submission. */}
-      <div className="panel kerp-progress-cards">
-        <div className="kerp-progress-card">
-          <span className="kerp-progress-card__label">Work Order Quantity</span>
-          <span className="kerp-progress-card__value">{fmtQty(po.totalQty)}</span>
-        </div>
-        <div className="kerp-progress-card">
-          <span className="kerp-progress-card__label">Progress Quantity</span>
-          <span className="kerp-progress-card__value">{fmtQty(po.progressQty ?? po.totalDoneQty)}</span>
-        </div>
-        <div className="kerp-progress-card">
-          <span className="kerp-progress-card__label">Progress Percentage</span>
-          <span className="kerp-progress-card__value">{po.progressPercent ?? po.donePercent}%</span>
         </div>
       </div>
 
