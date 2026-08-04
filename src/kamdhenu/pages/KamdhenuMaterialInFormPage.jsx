@@ -4,7 +4,7 @@ import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../../components/icons.jsx';
 
-const EMPTY_ITEM = { materialId: '', quantity: '' };
+const EMPTY_ITEM = { materialId: '', quantity: '', remarks: '' };
 const dateInput = (iso) => (iso ? String(iso).slice(0, 10) : '');
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -62,7 +62,7 @@ export default function KamdhenuMaterialInFormPage() {
         const mi = res.materialIn;
         setInDate(dateInput(mi.inDate));
         setItems(
-          (mi.items || []).map((it) => ({ materialId: it.materialId, quantity: String(it.quantity) }))
+          (mi.items || []).map((it) => ({ materialId: it.materialId, quantity: String(it.quantity), remarks: it.remarks || '' }))
         );
         setPoId(mi.poId || '');
       } catch (err) {
@@ -96,7 +96,13 @@ export default function KamdhenuMaterialInFormPage() {
     const payload = {
       inDate,
       poId,
-      items: completeItems.map((it) => ({ materialId: it.materialId, quantity: Number(it.quantity) })),
+            // `remarks` must be listed explicitly — the payload is built field by
+      // field, so anything not named here is silently dropped.
+      items: completeItems.map((it) => ({
+        materialId: it.materialId,
+        quantity: Number(it.quantity),
+        remarks: it.remarks || '',
+      })),
     };
     try {
       if (isEdit) {
@@ -188,6 +194,7 @@ export default function KamdhenuMaterialInFormPage() {
                 <tr>
                   <th style={{ minWidth: 220 }}>Material</th>
                   <th>Quantity Received</th>
+                  <th style={{ minWidth: 160 }}>Remarks</th>
                   <th aria-label="Remove" />
                 </tr>
               </thead>
@@ -216,6 +223,16 @@ export default function KamdhenuMaterialInFormPage() {
                         step="any"
                         value={it.quantity}
                         onChange={(e) => setItem(i, { quantity: e.target.value })}
+                      />
+                    </td>
+                    <td data-label="Remarks">
+                      <input
+                        className="input"
+                        type="text"
+                        maxLength={500}
+                        value={it.remarks || ''}
+                        onChange={(e) => setItem(i, { remarks: e.target.value })}
+                        placeholder="Optional note for this item"
                       />
                     </td>
                     <td data-label="" className="kerp-items-table__actions">

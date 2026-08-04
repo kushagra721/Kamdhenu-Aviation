@@ -20,15 +20,32 @@ export default function KamdhenuDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = async () => {
-    setLoading(true);
-    setError('');
+  /**
+   * The dashboard is the heaviest read in the app, so it is the first thing to
+   * fail when the database is momentarily out of connection slots — the user
+   * saw a bare "Internal server error" on a page that would have worked a second
+   * later. A 5xx is retried twice with a short backoff before anything is shown.
+   *
+   * Only server-side (5xx) and network failures are retried. A 4xx is a real
+   * answer — unauthorised, forbidden — and retrying it just delays the message.
+   */
+  const load = async (attempt = 0) => {
+    if (attempt === 0) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await kamdhenuApi.dashboard();
       setData(res);
+      setError('');
+      setLoading(false);
     } catch (err) {
+      const transient = !err.status || err.status >= 500;
+      if (transient && attempt < 2) {
+        setTimeout(() => load(attempt + 1), 600 * (attempt + 1));
+        return;
+      }
       setError(err.message || 'Could not load the dashboard');
-    } finally {
       setLoading(false);
     }
   };
@@ -65,7 +82,9 @@ export default function KamdhenuDashboardPage() {
       <div className="page">
         <div className="panel">
           <div className="alert alert--error">{error}</div>
-          <button type="button" className="btn btn--sm" onClick={load}>
+          {/* Wrapped, not passed directly: `onClick={load}` would hand the
+              click event in as `attempt`. */}
+          <button type="button" className="btn btn--sm" onClick={() => load()}>
             Retry
           </button>
         </div>

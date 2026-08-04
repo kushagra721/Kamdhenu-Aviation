@@ -118,6 +118,8 @@ export default function KamdhenuEquipmentProgressPage() {
       label: 'Serial Number',
       render: (r) => <span className="task-table__name">{r.serialNumber}</span>,
     },
+    { key: 'doneDate', label: 'Done Date', render: (r) => (r.doneDate ? fmtDate(r.doneDate) : '—') },
+    { key: 'daysWorked', label: 'Days Worked', render: (r) => r.daysWorked ?? '—' },
     {
       key: 'status',
       label: 'Status',

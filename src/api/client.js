@@ -299,10 +299,12 @@ export const kamdhenuApi = {
     create: (payload) => kamdhenuRequest('/job-works', { method: 'POST', body: payload }),
     // v3 lifecycle: each unit's after picture completes THAT unit; the job
     // work flips to DONE once every unit is done (no general PUT).
-    uploadUnitAfter: (id, unitId, afterImageUrl) =>
+    // `extra` carries the optional approver capture ({approverImageUrl,
+    // approverName}); omitted by any caller that doesn't collect one.
+    uploadUnitAfter: (id, unitId, afterImageUrl, extra = {}) =>
       kamdhenuRequest(`/job-works/${id}/units/${unitId}/after`, {
         method: 'PATCH',
-        body: { afterImageUrl },
+        body: { afterImageUrl, ...extra },
       }),
     remove: (id) => kamdhenuRequest(`/job-works/${id}`, { method: 'DELETE' }),
   },

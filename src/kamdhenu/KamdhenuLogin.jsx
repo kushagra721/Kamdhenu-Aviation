@@ -4,6 +4,7 @@ import KamdhenuFooter from './components/KamdhenuFooter.jsx';
 import { isNativeApp } from '../utils/native.js';
 import { useDispatch } from 'react-redux';
 import OtpInput from '../components/OtpInput.jsx';
+import { ArrowLeftIcon } from '../components/icons.jsx';
 import {
   loginKamdhenuWithPassword,
   requestKamdhenuOtp,
@@ -209,6 +210,18 @@ export default function KamdhenuLogin() {
 
   return (
     <div className="auth kav-auth">
+      {/* Way back to the public site. Hidden in the native app, which has no
+          marketing home to return to — login IS its first screen there. */}
+      {!isNativeApp() && (
+        <button
+          type="button"
+          className="kav-auth__back"
+          onClick={() => navigate('/')}
+          aria-label="Back to home"
+        >
+          <ArrowLeftIcon size={16} /> Home
+        </button>
+      )}
       <KamdhenuBrandPanel />
       <div className="auth__panel">
         <form className="auth__card" onSubmit={onSubmit} noValidate>

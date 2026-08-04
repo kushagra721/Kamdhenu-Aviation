@@ -7,6 +7,7 @@ import { fmtDate } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, CheckIcon } from '../../components/icons.jsx';
 import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
+import KamdhenuImageAnnotator from '../components/KamdhenuImageAnnotator.jsx';
 import KamdhenuMiniList from '../components/KamdhenuMiniList.jsx';
 
 
@@ -63,6 +64,7 @@ export default function KamdhenuMarkDonePage() {
   const openJobWork = async (id) => {
     setSelectedId(id);
     setPictures({});
+    setApprovers({});
     setLoadingDetail(true);
     try {
       const res = await kamdhenuApi.jobWorks.get(id);
@@ -72,6 +74,45 @@ export default function KamdhenuMarkDonePage() {
       setSelectedId(null);
     } finally {
       setLoadingDetail(false);
+    }
+  };
+
+  // Approver capture, keyed by unit id like `pictures`: { url, name }.
+  // Kept separate from `pictures` so a half-filled approver can never be
+  // mistaken for a completed after picture, which is what gates Mark Done.
+  const [approvers, setApprovers] = useState({});
+  const [approverUnit, setApproverUnit] = useState(null); // unit awaiting the annotator
+
+  const setApprover = (unitId, patch) =>
+    setApprovers((a) => ({ ...a, [unitId]: { ...(a[unitId] || {}), ...patch } }));
+
+  /** Same flow as Create Job Work: the picked photo goes through the annotator
+   *  first, and the name typed on it is the approver's name. */
+  const pickApprover = (unitId, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) {
+      toast.error('Please choose an image file');
+      return;
+    }
+    setApproverUnit({ unitId, file });
+  };
+
+  const uploadApprover = async ({ file, serial }) => {
+    const { unitId } = approverUnit;
+    setApproverUnit(null);
+    setUploadingId(unitId);
+    try {
+      const res = await kamdhenuApi.upload([file]);
+      const url = res.files?.[0]?.url;
+      if (!url) throw new Error('Upload failed');
+      // The annotator's label doubles as the approver's name.
+      setApprover(unitId, { url, name: serial });
+    } catch (err) {
+      toast.error(err.message || 'Could not upload the approver photo');
+    } finally {
+      setUploadingId(null);
     }
   };
 
@@ -114,7 +155,10 @@ export default function KamdhenuMarkDonePage() {
       // Sequential, not parallel: each call recomputes the parent job work's
       // doneQty, and concurrent recomputes could read the same stale count.
       for (const unitId of readyIds) {
-        await kamdhenuApi.jobWorks.uploadUnitAfter(selectedId, unitId, pictures[unitId]);
+        await kamdhenuApi.jobWorks.uploadUnitAfter(selectedId, unitId, pictures[unitId], {
+          approverImageUrl: approvers[unitId]?.url || '',
+          approverName: approvers[unitId]?.name || '',
+        });
       }
       toast.success(
         readyIds.length === 1 ? '1 unit marked done' : `${readyIds.length} units marked done`
@@ -234,6 +278,31 @@ export default function KamdhenuMarkDonePage() {
                           busy={uploadingId === u.id}
                         />
                       )}
+
+                      {/* Approver capture — same annotator flow as Create Job
+                          Work: the label typed on the photo is the name. */}
+                      {approvers[u.id]?.url ? (
+                        <div className="kerp-approver">
+                          <KamdhenuThumb
+                            url={approvers[u.id].url}
+                            alt={`Approver ${u.serialNumber}`}
+                            onRemove={() =>
+                              setApprovers((a) => {
+                                const next = { ...a };
+                                delete next[u.id];
+                                return next;
+                              })
+                            }
+                          />
+                          <span className="kerp-approver__name">{approvers[u.id].name || '—'}</span>
+                        </div>
+                      ) : (
+                        <KamdhenuImagePicker
+                          onPick={(e) => pickApprover(u.id, e)}
+                          disabled={uploadingId !== null}
+                          busy={uploadingId === u.id}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -246,6 +315,8 @@ export default function KamdhenuMarkDonePage() {
                       <th>Serial Number</th>
                       <th>Status</th>
                       <th>After Picture</th>
+                      <th>Approver Photo</th>
+                      <th>Approver Name</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -279,6 +350,28 @@ export default function KamdhenuMarkDonePage() {
                             />
                           )}
                         </td>
+                        <td>
+                          {approvers[u.id]?.url ? (
+                            <KamdhenuThumb
+                              url={approvers[u.id].url}
+                              alt={`Approver ${u.serialNumber}`}
+                              onRemove={() =>
+                                setApprovers((a) => {
+                                  const next = { ...a };
+                                  delete next[u.id];
+                                  return next;
+                                })
+                              }
+                            />
+                          ) : (
+                            <KamdhenuImagePicker
+                              onPick={(e) => pickApprover(u.id, e)}
+                              disabled={uploadingId !== null}
+                              busy={uploadingId === u.id}
+                            />
+                          )}
+                        </td>
+                        <td>{approvers[u.id]?.name || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -306,6 +399,14 @@ export default function KamdhenuMarkDonePage() {
             </>
           )}
         </div>
+      )}
+      {approverUnit && (
+        <KamdhenuImageAnnotator
+          file={approverUnit.file}
+          initialSerial={approvers[approverUnit.unitId]?.name || ''}
+          onCancel={() => setApproverUnit(null)}
+          onApply={uploadApprover}
+        />
       )}
     </div>
   );

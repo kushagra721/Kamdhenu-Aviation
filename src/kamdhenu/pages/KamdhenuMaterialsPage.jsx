@@ -3,6 +3,8 @@ import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
+import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
+import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
@@ -32,6 +34,8 @@ export default function KamdhenuMaterialsPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
@@ -97,6 +101,7 @@ export default function KamdhenuMaterialsPage() {
   }, []);
 
   const openAdd = () => {
+    setImageUrl('');
     setForm(EMPTY_FORM);
     setFormError('');
     setShowNewCategory(false);
@@ -105,6 +110,7 @@ export default function KamdhenuMaterialsPage() {
   };
 
   const openEdit = (material) => {
+    setImageUrl(material.imageUrl || '');
     setForm({
       materialName: material.materialName || '',
       materialCode: material.materialCode || '',
@@ -123,6 +129,7 @@ export default function KamdhenuMaterialsPage() {
       const payload = {
         ...form,
         categoryId: form.categoryId || null,
+        imageUrl,
       };
       if (modal.material) {
         await kamdhenuApi.materials.update(modal.material.id, payload);
@@ -190,6 +197,16 @@ export default function KamdhenuMaterialsPage() {
   const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const columns = [
+    {
+      key: 'imageUrl',
+      label: 'Image',
+      render: (r) =>
+        r.imageUrl ? (
+          <KamdhenuThumb url={r.imageUrl} alt={r.materialName} />
+        ) : (
+          <span className="muted">—</span>
+        ),
+    },
     {
       key: 'materialName',
       label: 'Name',
@@ -303,6 +320,32 @@ export default function KamdhenuMaterialsPage() {
             <button type="button" className="link-btn" onClick={() => setShowNewCategory(true)}>
               + New category
             </button>
+          )}
+        </div>
+        <div className="field">
+          <label className="field__label">Material image</label>
+          {imageUrl ? (
+            <KamdhenuThumb url={imageUrl} alt="Material" onRemove={() => setImageUrl('')} />
+          ) : (
+            <KamdhenuImagePicker
+              onPick={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                if (file.type && !file.type.startsWith('image/')) return;
+                setUploadingImage(true);
+                try {
+                  const res = await kamdhenuApi.upload([file]);
+                  setImageUrl(res.files?.[0]?.url || '');
+                } catch (err) {
+                  setFormError(err.message || 'Could not upload the image');
+                } finally {
+                  setUploadingImage(false);
+                }
+              }}
+              disabled={uploadingImage}
+              busy={uploadingImage}
+            />
           )}
         </div>
       </KamdhenuFormModal>

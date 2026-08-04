@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
-import KamdhenuProgress from '../components/KamdhenuProgress.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
@@ -70,9 +69,34 @@ export default function KamdhenuPoListPage() {
   const columns = [
     { key: 'poNumber', label: 'WO No', render: (r) => <span className="task-table__name">{r.poNumber}</span> },
     { key: 'siteName', label: 'Site' },
-    { key: 'poDate', label: 'WO Date', render: (r) => fmtDate(r.poDate) },
-    { key: 'deliveryDate', label: 'Delivery Date', render: (r) => fmtDate(r.deliveryDate) },
-    { key: 'donePercent', label: 'Progress', render: (r) => <KamdhenuProgress percent={r.donePercent} /> },
+    { key: 'poDate', label: 'Start Dt', render: (r) => fmtDate(r.poDate) },
+    { key: 'deliveryDate', label: 'Delivery Dt', render: (r) => fmtDate(r.deliveryDate) },
+    { key: 'totalDays', label: 'T.Days', render: (r) => r.totalDays ?? '—' },
+    { key: 'daysWorked', label: 'Days Worked', render: (r) => r.daysWorked ?? '—' },
+    {
+      key: 'remainingDays',
+      label: 'Remaining Days',
+      // Negative means the order has run past its delivery window — called out
+      // in red, exactly as the reference sheet does.
+      render: (r) =>
+        r.remainingDays == null ? (
+          '—'
+        ) : (
+          <span className={r.remainingDays < 0 ? 'kerp-days--over' : 'kerp-days--ok'}>{r.remainingDays}</span>
+        ),
+    },
+    { key: 'donePercent', label: 'Complete %', render: (r) => `${r.donePercent}%` },
+    {
+      key: 'scheduleStatus',
+      label: 'Status',
+      render: (r) =>
+        r.scheduleStatus === 'Complete' ? (
+          <span className="tag tag--success">Complete</span>
+        ) : (
+          <span className="tag kerp-tag--warn">In Progress</span>
+        ),
+    },
+    { key: 'completedDate', label: 'Complete Dt', render: (r) => (r.completedDate ? fmtDate(r.completedDate) : '—') },
   ];
 
   const filters = (
@@ -126,6 +150,9 @@ export default function KamdhenuPoListPage() {
         searchValue={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search WO number…"
+        // Ten columns is a wall of text on a phone card; the rest are on the
+        // detail page, which the row already opens.
+        mobileColumns={['poNumber', 'siteName', 'poDate', 'donePercent', 'scheduleStatus']}
         onRowClick={(row) => navigate(`/kamdhenu/purchase-orders/${row.id}`)}
         emptyText="No work orders found."
       />

@@ -168,8 +168,14 @@ export default function KamdhenuJobWorkViewPage() {
             <div>{jw.equipmentName || '—'}</div>
           </div>
           <div>
-            <div className="field__label">Work Date</div>
+            <div className="field__label">Start Dt</div>
             <div>{fmtDate(jw.workDate)}</div>
+          </div>
+          <div>
+            <div className="field__label">Days Worked</div>
+            {/* `days` is already the backend's open-days figure: start date to
+                completion, or to today while the job work is still open. */}
+            <div>{jw.days ?? '—'}</div>
           </div>
           <div>
             <div className="field__label">Done Date</div>
@@ -219,6 +225,7 @@ export default function KamdhenuJobWorkViewPage() {
         <KamdhenuMiniList
           columns={[
             { key: 'serialNumber', label: 'Serial No', strong: true },
+            { key: 'startDate', label: 'Start Dt', render: (u) => (u.startDate ? fmtDate(u.startDate) : '—') },
             {
               key: 'beforeImageUrl',
               label: 'Before Picture',
@@ -229,6 +236,12 @@ export default function KamdhenuJobWorkViewPage() {
               label: 'After Picture',
               render: (u) => <KamdhenuThumb url={u.afterImageUrl} alt={`After ${u.serialNumber}`} />,
             },
+            {
+              key: 'approverImageUrl',
+              label: 'Approver Photo',
+              render: (u) => <KamdhenuThumb url={u.approverImageUrl} alt={`Approver ${u.serialNumber}`} />,
+            },
+            { key: 'approverName', label: 'Approver Name', render: (u) => u.approverName || '—' },
             {
               key: 'status',
               label: 'Status',

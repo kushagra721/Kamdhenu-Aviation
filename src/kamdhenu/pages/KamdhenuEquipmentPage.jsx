@@ -3,6 +3,8 @@ import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
+import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
+import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
@@ -23,6 +25,8 @@ export default function KamdhenuEquipmentPage() {
 
   const [modal, setModal] = useState(null); // null | { equipment? }
   const [equipmentName, setEquipmentName] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [deleting, setDeleting] = useState(null);
@@ -66,12 +70,14 @@ export default function KamdhenuEquipmentPage() {
   }, [page, q]);
 
   const openAdd = () => {
+    setImageUrl('');
     setEquipmentName('');
     setFormError('');
     setModal({});
   };
 
   const openEdit = (equipment) => {
+    setImageUrl(equipment.imageUrl || '');
     setEquipmentName(equipment.equipmentName || '');
     setFormError('');
     setModal({ equipment });
@@ -82,10 +88,10 @@ export default function KamdhenuEquipmentPage() {
     setFormError('');
     try {
       if (modal.equipment) {
-        await kamdhenuApi.equipment.update(modal.equipment.id, { equipmentName });
+        await kamdhenuApi.equipment.update(modal.equipment.id, { equipmentName, imageUrl });
         toast.success('Equipment updated');
       } else {
-        await kamdhenuApi.equipment.create({ equipmentName });
+        await kamdhenuApi.equipment.create({ equipmentName, imageUrl });
         toast.success('Equipment created');
       }
       setModal(null);
@@ -112,6 +118,16 @@ export default function KamdhenuEquipmentPage() {
   };
 
   const columns = [
+    {
+      key: 'imageUrl',
+      label: 'Image',
+      render: (r) =>
+        r.imageUrl ? (
+          <KamdhenuThumb url={r.imageUrl} alt={r.equipmentName} />
+        ) : (
+          <span className="muted">—</span>
+        ),
+    },
     {
       key: 'equipmentName',
       label: 'Name',
@@ -180,6 +196,32 @@ export default function KamdhenuEquipmentPage() {
             placeholder="e.g. Shuttering"
             autoFocus
           />
+        </div>
+        <div className="field">
+          <label className="field__label">Equipment image</label>
+          {imageUrl ? (
+            <KamdhenuThumb url={imageUrl} alt="Equipment" onRemove={() => setImageUrl('')} />
+          ) : (
+            <KamdhenuImagePicker
+              onPick={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                if (file.type && !file.type.startsWith('image/')) return;
+                setUploadingImage(true);
+                try {
+                  const res = await kamdhenuApi.upload([file]);
+                  setImageUrl(res.files?.[0]?.url || '');
+                } catch (err) {
+                  setFormError(err.message || 'Could not upload the image');
+                } finally {
+                  setUploadingImage(false);
+                }
+              }}
+              disabled={uploadingImage}
+              busy={uploadingImage}
+            />
+          )}
         </div>
       </KamdhenuFormModal>
 

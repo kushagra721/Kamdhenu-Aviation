@@ -12027,3 +12027,53 @@ a.btn {
     max-height: calc(100vh - var(--kb-inset, 0px));
   }
 }
+
+/* Scoped to the Kamdhenu login only — `.auth` is shared with Task Pro's login
+   and giving it a positioning context could move anything absolute inside it. */
+.kav-auth {
+  position: relative;
+}
+
+/* Back-to-home on the Kamdhenu login. Floats over the brand panel's top-left,
+   which is empty space on desktop and above the card on mobile. */
+.kav-auth__back {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 16px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.kav-auth__back:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+@media (max-width: 900px) {
+  /* The brand panel is hidden on mobile, so the button sits on the light card
+     background and needs the opposite treatment to stay legible. */
+  .kav-auth__back {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+}
+
+/* Work Order schedule: remaining days is signed — negative means the order has
+   run past its delivery window. */
+.kerp-days--over { color: var(--danger, #dc2626); font-weight: 700; }
+.kerp-days--ok   { color: var(--success, #16a34a); font-weight: 600; }
+
+/* Approver capture on Mark As Done: photo above the name it was labelled with. */
+.kerp-approver { display: flex; align-items: center; gap: 8px; }
+.kerp-approver__name { font-size: 13px; font-weight: 600; }
