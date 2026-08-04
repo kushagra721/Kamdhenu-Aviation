@@ -1,0 +1,115 @@
+import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  kamdhenuLogout,
+  selectKamdhenuAdmin,
+  selectKamdhenuRole,
+} from '../../store/slices/kamdhenuAuthSlice.js';
+import { navForRole } from '../kamdhenuNav.js';
+import {
+  UserIcon,
+  SettingsIcon,
+  HelpIcon,
+  InfoIcon,
+  LogoutIcon,
+  ChevronRightIcon,
+  ListIcon,
+} from '../../components/icons.jsx';
+
+/** Reachable from the bottom bar itself — listing them again would be noise. */
+const IN_BOTTOM_BAR = new Set([
+  '/kamdhenu/dashboard',
+  '/kamdhenu/job-works',
+  '/kamdhenu/equipment-progress',
+]);
+
+function MoreRow({ Icon, label, hint, onClick, danger }) {
+  return (
+    <button type="button" className={`kerp-more__row ${danger ? 'kerp-more__row--danger' : ''}`} onClick={onClick}>
+      <span className="kerp-more__icon">{Icon ? <Icon size={17} /> : null}</span>
+      <span className="kerp-more__text">
+        <span className="kerp-more__label">{label}</span>
+        {hint && <span className="kerp-more__hint">{hint}</span>}
+      </span>
+      {!danger && <ChevronRightIcon size={16} />}
+    </button>
+  );
+}
+
+/**
+ * "More" — a real routed page, replacing the bottom sheet it used to be.
+ *
+ * The workspace links are derived from the same role-filtered `navForRole` the
+ * sidebar renders, so a route added or re-gated once appears here too; only the
+ * three destinations already in the bottom bar are filtered out.
+ */
+export default function KamdhenuMorePage() {
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const admin = useSelector(selectKamdhenuAdmin);
+  const role = useSelector(selectKamdhenuRole) || 'ADMIN';
+
+  const name = admin?.name || admin?.email || 'Account';
+
+  // Flatten the sidebar's sections/groups into plain rows — a phone list has
+  // no room for a second level of nesting.
+  const links = [];
+  navForRole(role).forEach((item) => {
+    if (item.type === 'link') {
+      if (!IN_BOTTOM_BAR.has(item.to)) links.push({ to: item.to, label: item.label, Icon: item.Icon });
+    } else if (item.type === 'group') {
+      item.children.forEach((c) => {
+        if (!IN_BOTTOM_BAR.has(c.to)) links.push({ to: c.to, label: c.label, Icon: item.Icon });
+      });
+    }
+  });
+
+  const logout = () => {
+    dispatch(kamdhenuLogout());
+    navigate('/kamdhenu/login', { replace: true });
+  };
+
+  return (
+    <div className="page kerp-more">
+      <button type="button" className="panel kerp-more__profile" onClick={() => navigate('/kamdhenu/more/profile')}>
+        <span className="kerp-more__avatar">{name[0].toUpperCase()}</span>
+        <span className="kerp-more__who">
+          <strong>{name}</strong>
+          <span className={`role-pill ${role === 'ADMIN' ? 'role-pill--admin' : 'role-pill--member'}`}>
+            {role}
+          </span>
+        </span>
+        <ChevronRightIcon size={18} />
+      </button>
+
+      {links.length > 0 && (
+        <section className="panel kerp-more__group">
+          <h2 className="kerp-more__title">Workspace</h2>
+          {links.map((l) => (
+            <MoreRow key={l.to} Icon={l.Icon || ListIcon} label={l.label} onClick={() => navigate(l.to)} />
+          ))}
+        </section>
+      )}
+
+      <section className="panel kerp-more__group">
+        <h2 className="kerp-more__title">Account</h2>
+        <MoreRow Icon={UserIcon} label="Profile" onClick={() => navigate('/kamdhenu/more/profile')} />
+        {/* Settings is admin-only server-side too, so a member never sees a
+            row that would bounce them back to the dashboard. */}
+        {role === 'ADMIN' && (
+          <MoreRow Icon={SettingsIcon} label="Settings" onClick={() => navigate('/kamdhenu/settings')} />
+        )}
+      </section>
+
+      <section className="panel kerp-more__group">
+        <h2 className="kerp-more__title">Support</h2>
+        <MoreRow Icon={HelpIcon} label="Help & Support" onClick={() => navigate('/kamdhenu/more/help')} />
+        <MoreRow Icon={InfoIcon} label="About" onClick={() => navigate('/kamdhenu/more/about')} />
+      </section>
+
+      <section className="panel kerp-more__group">
+        <MoreRow Icon={LogoutIcon} label="Logout" onClick={logout} danger />
+      </section>
+    </div>
+  );
+}

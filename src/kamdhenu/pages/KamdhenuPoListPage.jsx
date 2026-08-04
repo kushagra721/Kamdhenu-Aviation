@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuProgress from '../components/KamdhenuProgress.jsx';
+import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
-import { PlusIcon } from '../../components/icons.jsx';
 
 export default function KamdhenuPoListPage() {
   const navigate = useNavigate();
@@ -73,39 +73,45 @@ export default function KamdhenuPoListPage() {
     { key: 'donePercent', label: 'Progress', render: (r) => <KamdhenuProgress percent={r.donePercent} /> },
   ];
 
+  const filters = (
+    <div className="field">
+      <label className="field__label">Site</label>
+      <select
+        className="input"
+        value={siteId}
+        onChange={(e) => {
+          setSiteId(e.target.value);
+          setPage(1);
+        }}
+      >
+        <option value="">All sites</option>
+        {sites.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.siteName}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
   return (
-    <div className="page">
-      <div className="page__head page__head--row">
-        <div className="page__head-text">
-          <h1 className="page__title">Work Orders</h1>
-          <p className="page__subtitle">Work-type orders per site — progress comes from job work entries.</p>
-        </div>
-        <button type="button" className="btn btn--sm" onClick={() => navigate('/kamdhenu/purchase-orders/new')}>
-          <PlusIcon size={15} /> Create Work Order
-        </button>
-      </div>
-
-      <div className="kerp-filter-bar">
-        <div className="field">
-          <label className="field__label">Site</label>
-          <select
-            className="input"
-            value={siteId}
-            onChange={(e) => {
-              setSiteId(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All sites</option>
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.siteName}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
+    <KamdhenuListPage
+      title="Work Orders"
+      subtitle="Work-type orders per site — progress comes from job work entries."
+      create={{ label: 'Create Work Order', onClick: () => navigate('/kamdhenu/purchase-orders/new') }}
+      search={search}
+      onSearchChange={(v) => {
+        setSearch(v);
+        setPage(1);
+      }}
+      searchPlaceholder="Search WO number…"
+      filters={filters}
+      filterCount={siteId ? 1 : 0}
+      onClearFilters={() => {
+        setSiteId('');
+        setPage(1);
+      }}
+    >
       <KamdhenuDataTable
         columns={columns}
         rows={rows}
@@ -119,6 +125,6 @@ export default function KamdhenuPoListPage() {
         onRowClick={(row) => navigate(`/kamdhenu/purchase-orders/${row.id}`)}
         emptyText="No work orders found."
       />
-    </div>
+    </KamdhenuListPage>
   );
 }

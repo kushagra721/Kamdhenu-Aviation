@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef} from 'react';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
+import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 import Modal from '../../components/Modal.jsx';
-import { PlusIcon, EditIcon, TrashIcon } from '../../components/icons.jsx';
+import { EditIcon, TrashIcon } from '../../components/icons.jsx';
 
 const EMPTY_FORM = {
   materialName: '',
@@ -60,16 +61,26 @@ export default function KamdhenuMaterialsPage() {
     }
   };
 
+
+  // Holds the in-flight list request so a newer one can cancel it: the
+  // pages fire a request per (debounced) keystroke, and without this a slow
+  // earlier reply can land last and overwrite the newer results.
+  const abortRef = useRef(null);
   const load = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.materials.list({ page, q });
+      const res = await kamdhenuApi.materials.list({ page, q }, { signal: controller.signal });
       setRows(res.materials || []);
       setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
+      // Superseded by a newer request — not an error the user caused.
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
       toast.error(err.message || 'Could not load materials');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -187,22 +198,24 @@ export default function KamdhenuMaterialsPage() {
   ];
 
   return (
-    <div className="page">
-      <div className="page__head page__head--row">
-        <div className="page__head-text">
-          <h1 className="page__title">Material Master</h1>
-          <p className="page__subtitle">Materials, codes, categories and minimum stock levels.</p>
-        </div>
-        <div className="kerp-head-actions">
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setManageOpen(true)}>
-            Manage Categories
-          </button>
-          <button type="button" className="btn btn--sm" onClick={openAdd}>
-            <PlusIcon size={15} /> Add Material
-          </button>
-        </div>
-      </div>
-
+    <KamdhenuListPage
+      title="Material Master"
+      subtitle="Materials, codes, categories and minimum stock levels."
+      create={{ label: 'Add Material', onClick: openAdd }}
+      search={search}
+      onSearchChange={(v) => {
+        setSearch(v);
+        setPage(1);
+      }}
+      searchPlaceholder="Search materials…"
+      headExtra={
+        <>
+        <button type="button" className="btn btn--ghost btn--sm hide-on-mobile" onClick={() => setManageOpen(true)}>
+          Manage Categories
+        </button>
+        </>
+      }
+    >
       <KamdhenuDataTable
         columns={columns}
         rows={rows}
@@ -336,6 +349,6 @@ export default function KamdhenuMaterialsPage() {
         onConfirm={confirmCategoryDelete}
         onClose={() => setCategoryDeleting(null)}
       />
-    </div>
+    </KamdhenuListPage>
   );
 }

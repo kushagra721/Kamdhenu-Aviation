@@ -171,7 +171,7 @@ async function platformRequest(path, { method = 'GET', body, auth = true } = {})
 
 /** Same shape as `platformRequest`, but for the Kamdhenu portal's own
  *  credential lane — never sends the normal user or platform JWT. */
-async function kamdhenuRequest(path, { method = 'GET', body, auth = true } = {}) {
+async function kamdhenuRequest(path, { method = 'GET', body, auth = true, signal } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (auth) {
     const token = kamdhenuTokenStore.get();
@@ -184,8 +184,14 @@ async function kamdhenuRequest(path, { method = 'GET', body, auth = true } = {})
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
+      signal,
     });
-  } catch {
+  } catch (err) {
+    // A superseded request (the caller aborted it because newer input arrived)
+    // is not a failure — rethrow it as-is so callers can recognise it by
+    // `name === 'AbortError'` and stay silent, instead of flashing the
+    // "cannot reach the server" toast at someone who is simply typing.
+    if (err?.name === 'AbortError') throw err;
     throw new Error(unreachableMessage());
   }
 
@@ -221,37 +227,37 @@ export const kamdhenuApi = {
 
   // Equipment Progress — one row per physical unit (serial), derived from job
   // work units, so it always reflects current job work activity.
-  equipmentProgress: (params) => kamdhenuRequest(`/equipment-progress${qs(params)}`),
+  equipmentProgress: (params, opts) => kamdhenuRequest(`/equipment-progress${qs(params)}`, opts),
 
   // ---- Kamdhenu Construction ERP (routes verified against
   // TaskProApi/src/routes/kamdhenu.routes.js) ----
   sites: {
-    list: (params) => kamdhenuRequest(`/sites${qs(params)}`),
-    listAll: () => kamdhenuRequest(`/sites${qs({ all: 1 })}`),
+    list: (params, opts) => kamdhenuRequest(`/sites${qs(params)}`, opts),
+    listAll: (opts) => kamdhenuRequest(`/sites${qs({ all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/sites/${id}`),
     create: (payload) => kamdhenuRequest('/sites', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/sites/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/sites/${id}`, { method: 'DELETE' }),
   },
   equipment: {
-    list: (params) => kamdhenuRequest(`/equipment${qs(params)}`),
-    listAll: () => kamdhenuRequest(`/equipment${qs({ all: 1 })}`),
+    list: (params, opts) => kamdhenuRequest(`/equipment${qs(params)}`, opts),
+    listAll: (opts) => kamdhenuRequest(`/equipment${qs({ all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/equipment/${id}`),
     create: (payload) => kamdhenuRequest('/equipment', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/equipment/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/equipment/${id}`, { method: 'DELETE' }),
   },
   members: {
-    list: (params) => kamdhenuRequest(`/members${qs(params)}`),
-    listAll: () => kamdhenuRequest(`/members${qs({ all: 1 })}`),
+    list: (params, opts) => kamdhenuRequest(`/members${qs(params)}`, opts),
+    listAll: (opts) => kamdhenuRequest(`/members${qs({ all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/members/${id}`),
     create: (payload) => kamdhenuRequest('/members', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/members/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/members/${id}`, { method: 'DELETE' }),
   },
   materials: {
-    list: (params) => kamdhenuRequest(`/materials${qs(params)}`),
-    listAll: () => kamdhenuRequest(`/materials${qs({ all: 1 })}`),
+    list: (params, opts) => kamdhenuRequest(`/materials${qs(params)}`, opts),
+    listAll: (opts) => kamdhenuRequest(`/materials${qs({ all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/materials/${id}`),
     create: (payload) => kamdhenuRequest('/materials', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/materials/${id}`, { method: 'PUT', body: payload }),
@@ -263,32 +269,32 @@ export const kamdhenuApi = {
     remove: (id) => kamdhenuRequest(`/material-categories/${id}`, { method: 'DELETE' }),
   },
   purchaseOrders: {
-    list: (params) => kamdhenuRequest(`/purchase-orders${qs(params)}`),
-    listAll: (params) => kamdhenuRequest(`/purchase-orders${qs({ ...params, all: 1 })}`),
+    list: (params, opts) => kamdhenuRequest(`/purchase-orders${qs(params)}`, opts),
+    listAll: (params, opts) => kamdhenuRequest(`/purchase-orders${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/purchase-orders/${id}`),
     create: (payload) => kamdhenuRequest('/purchase-orders', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/purchase-orders/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/purchase-orders/${id}`, { method: 'DELETE' }),
   },
   materialIn: {
-    list: (params) => kamdhenuRequest(`/material-in${qs(params)}`),
-    listAll: (params) => kamdhenuRequest(`/material-in${qs({ ...params, all: 1 })}`),
+    list: (params, opts) => kamdhenuRequest(`/material-in${qs(params)}`, opts),
+    listAll: (params, opts) => kamdhenuRequest(`/material-in${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/material-in/${id}`),
     create: (payload) => kamdhenuRequest('/material-in', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/material-in/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/material-in/${id}`, { method: 'DELETE' }),
   },
   materialOut: {
-    list: (params) => kamdhenuRequest(`/material-out${qs(params)}`),
-    listAll: (params) => kamdhenuRequest(`/material-out${qs({ ...params, all: 1 })}`),
+    list: (params, opts) => kamdhenuRequest(`/material-out${qs(params)}`, opts),
+    listAll: (params, opts) => kamdhenuRequest(`/material-out${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/material-out/${id}`),
     create: (payload) => kamdhenuRequest('/material-out', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/material-out/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/material-out/${id}`, { method: 'DELETE' }),
   },
   jobWorks: {
-    list: (params) => kamdhenuRequest(`/job-works${qs(params)}`),
-    listAll: (params) => kamdhenuRequest(`/job-works${qs({ ...params, all: 1 })}`),
+    list: (params, opts) => kamdhenuRequest(`/job-works${qs(params)}`, opts),
+    listAll: (params, opts) => kamdhenuRequest(`/job-works${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/job-works/${id}`),
     create: (payload) => kamdhenuRequest('/job-works', { method: 'POST', body: payload }),
     // v3 lifecycle: each unit's after picture completes THAT unit; the job
@@ -323,7 +329,7 @@ export const kamdhenuApi = {
     }
     return data;
   },
-  stock: (params) => kamdhenuRequest(`/stock${qs(params)}`),
+  stock: (params, opts) => kamdhenuRequest(`/stock${qs(params)}`, opts),
   dashboard: () => kamdhenuRequest('/dashboard'),
   report: (type, params) => kamdhenuRequest(`/reports/${type}${qs(params)}`),
   settings: () => kamdhenuRequest('/settings'),

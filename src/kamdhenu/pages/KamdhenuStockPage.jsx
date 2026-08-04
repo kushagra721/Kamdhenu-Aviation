@@ -4,6 +4,7 @@ import { kamdhenuApi } from '../../api/client.js';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { useKerpIsMobile } from '../components/KamdhenuDataTable.jsx';
+import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 import { exportCsv, printTable } from '../components/kamdhenuExport.js';
 
@@ -87,13 +88,68 @@ export default function KamdhenuStockPage() {
   const showSiteColumn = !siteId && !poId;
   const outRows = rows.filter((r) => r.status !== 'OK');
 
-  return (
-    <div className="page">
-      <div className="page__head page__head--row">
-        <div className="page__head-text">
-          <h1 className="page__title">Material Stock</h1>
-          <p className="page__subtitle">Live stock position — Material IN adds, Material OUT consumes.</p>
+  const filters = (
+    <>
+      <div className="field">
+        <label className="field__label">Site</label>
+        <select className="input" value={siteId} onChange={(e) => setSiteId(e.target.value)} disabled={isStaff}>
+          <option value="">All sites</option>
+          {sites.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.siteName}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label className="field__label">Work Order</label>
+        <select className="input" value={poId} onChange={(e) => setPoId(e.target.value)}>
+          <option value="">All work orders</option>
+          {pos.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.poNumber} — {p.siteName}
+            </option>
+          ))}
+        </select>
+      </div>
+      {/* Desktop keeps its inline Search field; on mobile the header's search
+          icon drives the same `search` state, so this row is redundant there. */}
+      {!isMobile && (
+        <div className="field">
+          <label className="field__label">Search</label>
+          <input
+            className="input"
+            type="search"
+            placeholder="Material name or code…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
+      )}
+      <label className="kerp-filter-bar__check">
+        <input type="checkbox" checked={outOnly} onChange={(e) => setOutOnly(e.target.checked)} />
+        Out of stock only
+      </label>
+    </>
+  );
+
+  return (
+    <KamdhenuListPage
+      title="Material Stock"
+      subtitle="Live stock position — Material IN adds, Material OUT consumes."
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Material name or code…"
+      filters={filters}
+      filterCount={[siteId, poId, outOnly].filter(Boolean).length}
+      onClearFilters={() => {
+        // A staff member's site is fixed by their assignment — clearing it
+        // would show them sites they aren't on.
+        if (!isStaff) setSiteId('');
+        setPoId('');
+        setOutOnly(false);
+      }}
+      headExtra={
         <div className="kerp-head-actions">
           <button
             type="button"
@@ -112,58 +168,18 @@ export default function KamdhenuStockPage() {
             Export PDF
           </button>
         </div>
-      </div>
-
-      <div className="kerp-filter-bar">
-        <div className="field">
-          <label className="field__label">Site</label>
-          <select className="input" value={siteId} onChange={(e) => setSiteId(e.target.value)} disabled={isStaff}>
-            <option value="">All sites</option>
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.siteName}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label className="field__label">Work Order</label>
-          <select className="input" value={poId} onChange={(e) => setPoId(e.target.value)}>
-            <option value="">All work orders</option>
-            {pos.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.poNumber} — {p.siteName}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label className="field__label">Search</label>
-          <input
-            className="input"
-            type="search"
-            placeholder="Material name or code…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <label className="kerp-filter-bar__check">
-          <input type="checkbox" checked={outOnly} onChange={(e) => setOutOnly(e.target.checked)} />
-          Out of stock only
-        </label>
-      </div>
-
-      {!loading && outRows.length > 0 && (
-        <div className="kerp-low-banner" role="alert">
-          <span className="kerp-low-banner__title">Out of Stock</span>
-          <span className="kerp-low-banner__names">
-            {outRows
-              .map((r) => `${r.materialName}${r.siteName ? ` (${r.siteName})` : ''}`)
-              .join(', ')}
-          </span>
-        </div>
-      )}
-
+      }
+      afterFilters={
+        !loading && outRows.length > 0 ? (
+          <div className="kerp-low-banner" role="alert">
+            <span className="kerp-low-banner__title">Out of Stock</span>
+            <span className="kerp-low-banner__names">
+              {outRows.map((r) => `${r.materialName}${r.siteName ? ` (${r.siteName})` : ''}`).join(', ')}
+            </span>
+          </div>
+        ) : null
+      }
+    >
       <div className="panel">
         {loading ? (
           <div className="panel__empty">
@@ -244,6 +260,6 @@ export default function KamdhenuStockPage() {
           </div>
         )}
       </div>
-    </div>
+    </KamdhenuListPage>
   );
 }

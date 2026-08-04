@@ -10811,9 +10811,7 @@ a.btn {
    of the product uses on phones. Everything here is inside the ≤900px query,
    so the desktop sidebar + topbar layout is untouched.
    =========================================================================== */
-.kerp-bottomnav,
-.kerp-sheet,
-.kerp-sheet__backdrop {
+.kerp-bottomnav {
   display: none;
 }
 
@@ -10901,95 +10899,15 @@ a.btn {
     letter-spacing: 1px;
   }
 
-  .kerp-sheet__backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 70;
-    background: rgba(15, 23, 42, 0.45);
-  }
 
-  .kerp-sheet {
-    display: flex;
-    flex-direction: column;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 80;
-    max-height: 78vh;
-    overflow-y: auto;
-    background: var(--surface);
-    border-radius: 18px 18px 0 0;
-    padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
-    box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.18);
-  }
 
-  .kerp-sheet__grip {
-    width: 40px;
-    height: 4px;
-    border-radius: 999px;
-    background: var(--border);
-    margin: 0 auto 12px;
-    flex-shrink: 0;
-  }
 
-  .kerp-sheet__head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--border);
-  }
 
-  .kerp-sheet__who {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
 
-  .kerp-sheet__who strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 
-  .kerp-sheet__links {
-    display: flex;
-    flex-direction: column;
-    padding: 6px 0;
-  }
 
-  .kerp-sheet__link {
-    padding: 13px 4px;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--text);
-    text-decoration: none;
-    border-bottom: 1px solid var(--border);
-  }
 
-  .kerp-sheet__link.active {
-    color: var(--primary);
-  }
 
-  .kerp-sheet__logout {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 14px;
-    padding: 13px;
-    width: 100%;
-    background: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    font: inherit;
-    font-weight: 700;
-    color: var(--danger, #dc2626);
-    cursor: pointer;
-  }
 }
 
 /* Before/after picture cell (KamdhenuThumb) — the image IS the link, so a
@@ -11359,4 +11277,488 @@ a.btn {
   font-size: 13px;
   color: var(--text-muted);
   margin-top: -6px;
+}
+
+/* ===========================================================================
+   Mobile shell: header identity, header actions, filter drawer, FAB
+   All mobile-only — desktop keeps its breadcrumbs, inline search and filter
+   bar untouched.
+   =========================================================================== */
+.show-on-mobile { display: none; }
+.kerp-topbar__actions { display: flex; align-items: center; gap: 4px; }
+
+@media (max-width: 900px) {
+  .show-on-mobile { display: flex; }
+
+  /* Who you are, on the left — the page title is dropped because the bottom
+     nav already says where you are. */
+  .kerp-topbar__me {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .kerp-topbar__me-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    line-height: 1.15;
+  }
+
+  .kerp-topbar__me-text strong {
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kerp-topbar__me-text .role-pill {
+    align-self: flex-start;
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  .kerp-hdr-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .kerp-hdr-btn:active { background: var(--surface-2); }
+
+  .kerp-hdr-btn__dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 16px;
+  }
+
+  /* Expanded search drops to its own row under the header. */
+  .kerp-hdr-search {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    z-index: 31;
+  }
+
+  .kerp-hdr-search__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 16px;
+    color: var(--text);
+    outline: none;
+  }
+
+  /* --- Right-side filter drawer --- */
+  .kerp-drawer__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(15, 23, 42, 0.45);
+    animation: kerpFade 0.18s ease both;
+  }
+
+  .kerp-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 91;
+    width: min(88vw, 380px);
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    box-shadow: -12px 0 32px rgba(15, 23, 42, 0.18);
+    animation: kerpSlideIn 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .kerp-drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .kerp-drawer__title { font-size: 17px; font-weight: 800; }
+
+  .kerp-drawer__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Filters passed as children stack full width without page-level overrides. */
+  .kerp-drawer__body .field,
+  .kerp-drawer__body .kerp-filter-bar__field { width: 100%; }
+  .kerp-drawer__body .kerp-filter-bar { flex-direction: column; align-items: stretch; }
+
+  .kerp-drawer__foot {
+    display: flex;
+    gap: 10px;
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .kerp-drawer__foot > .btn { flex: 1; min-height: 48px; }
+
+  /* --- FAB, clear of the bottom nav --- */
+  .kerp-fab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    z-index: 55;
+    width: 56px;
+    height: 56px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 18px;
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.35);
+    cursor: pointer;
+    animation: kerpPop 0.2s ease both;
+  }
+
+  .kerp-fab:active { transform: scale(0.94); }
+}
+
+/* The FAB and drawer are mobile-only; on desktop the inline buttons remain. */
+@media (min-width: 901px) {
+  .kerp-fab,
+  .kerp-drawer,
+  .kerp-drawer__backdrop { display: none; }
+}
+
+@keyframes kerpSlideIn { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes kerpFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kerpPop { from { transform: scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Dashboard/panel lists as cards on mobile (KamdhenuMiniList). These panels
+   carry 4–5 columns and were overflowing their card on a phone. */
+.kerp-minicards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kerp-minicard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.kerp-minicard__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kerp-minicard__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.kerp-minicard__value {
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The first row is the row's identity — give it a little more weight. */
+.kerp-minicard__row:first-child .kerp-minicard__value {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* ==========================================================================
+   Kamdhenu — More, Profile, Help, About
+   The mobile menu became a routed page (it used to be a bottom sheet), so
+   these are ordinary pages that also have to look right on a desktop browser.
+   ========================================================================== */
+
+.kerp-more { display: flex; flex-direction: column; gap: 12px; max-width: 620px; }
+
+/* The profile summary is a button, so reset the browser's button styling back
+   to the panel look before adding the row layout. */
+.kerp-more__profile {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 14px 16px; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  border: 1px solid var(--border); transition: background .15s ease;
+}
+.kerp-more__profile:hover { background: var(--surface-2); }
+.kerp-more__avatar {
+  width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--primary); color: #fff; font-weight: 700; font-size: 18px;
+}
+.kerp-more__who { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.kerp-more__who strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kerp-more__who .role-pill { align-self: flex-start; }
+
+.kerp-more__group { padding: 6px 0; }
+.kerp-more__title {
+  margin: 0; padding: 10px 16px 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.kerp-more__row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 13px 16px; background: none; border: 0; cursor: pointer;
+  font: inherit; color: inherit; text-align: left;
+  /* 48px+ tall by construction — a comfortable touch target. */
+  transition: background .15s ease;
+}
+.kerp-more__row:hover { background: var(--surface-2); }
+.kerp-more__row:active { background: var(--surface-3, var(--surface-2)); }
+.kerp-more__icon { display: grid; place-items: center; width: 22px; color: var(--text-muted); flex-shrink: 0; }
+.kerp-more__text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.kerp-more__label { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kerp-more__hint { font-size: 12px; color: var(--text-muted); }
+.kerp-more__row--danger,
+.kerp-more__row--danger .kerp-more__icon { color: var(--danger, #dc2626); }
+.kerp-more__row--danger .kerp-more__label { font-weight: 600; }
+
+/* --- Profile --------------------------------------------------------- */
+.kerp-profile__hero {
+  display: flex; align-items: center; gap: 14px; padding: 18px 16px;
+}
+.kerp-profile__avatar {
+  width: 62px; height: 62px; flex-shrink: 0; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--primary); color: #fff; font-weight: 700; font-size: 24px;
+}
+.kerp-profile__ident { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.kerp-profile__name { margin: 0; font-size: 19px; overflow: hidden; text-overflow: ellipsis; }
+.kerp-profile__ident .role-pill { align-self: flex-start; }
+
+.kerp-profile__list { display: flex; flex-direction: column; }
+.kerp-profile__row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  padding: 11px 0; border-bottom: 1px solid var(--border);
+}
+.kerp-profile__row:last-child { border-bottom: 0; }
+.kerp-profile__label { font-size: 13px; color: var(--text-muted); flex-shrink: 0; }
+.kerp-profile__value { font-size: 14px; text-align: right; word-break: break-word; }
+.kerp-profile__logout { align-self: flex-start; color: var(--danger, #dc2626); }
+
+/* --- Help / About ---------------------------------------------------- */
+.kerp-faq__item { border-bottom: 1px solid var(--border); padding: 4px 0; }
+.kerp-faq__item:last-child { border-bottom: 0; }
+.kerp-faq__q {
+  cursor: pointer; padding: 11px 0; font-size: 14.5px; font-weight: 600;
+  list-style: none; display: flex; align-items: center; gap: 8px;
+}
+.kerp-faq__q::-webkit-details-marker { display: none; }
+.kerp-faq__q::before { content: '+'; color: var(--text-muted); font-weight: 700; width: 12px; }
+.kerp-faq__item[open] .kerp-faq__q::before { content: '−'; }
+.kerp-faq__a { margin: 0 0 12px 20px; font-size: 13.5px; color: var(--text-muted); line-height: 1.6; }
+
+.kerp-about { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 16px; text-align: center; }
+.kerp-about__mark { display: block; }
+.kerp-about__name { margin: 6px 0 0; font-size: 20px; }
+.kerp-about__tag { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+.kerp-about__version { font-size: 12px; color: var(--text-muted); }
+.kerp-about__powered { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* On mobile every list page's search lives in the shared header (see
+   KamdhenuListPage → KamdhenuHeaderActions), so the table's own inline search
+   box would be a second entry point for the same filter. Desktop keeps it. */
+@media (max-width: 900px) {
+  .kerp-table__toolbar {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Kamdhenu — before-picture annotator (KamdhenuImageAnnotator)
+   Full-screen on a phone, a centred sheet on desktop. Fixed-position and
+   portaled to <body>, per the containing-block rule.
+   ========================================================================== */
+.kerp-annot {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.kerp-annot__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px calc(10px);
+  padding-top: calc(10px + env(safe-area-inset-top));
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.kerp-annot__title { margin: 0; font-size: 16px; }
+
+/* The stage takes the leftover height; the frame shrinks to the image so the
+   marker's percentage coordinates map to image pixels with no letterboxing
+   offset to correct for. */
+.kerp-annot__stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  background: #0f172a;
+  overflow: hidden;
+}
+.kerp-annot__frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  max-height: 100%;
+  line-height: 0;
+  cursor: crosshair;
+  touch-action: none; /* dragging the marker must not scroll the page */
+}
+.kerp-annot__img {
+  display: block;
+  max-width: 100%;
+  /* Leaves room for the hint line under the image. */
+  max-height: calc(100vh - 340px);
+  object-fit: contain;
+  user-select: none;
+}
+.kerp-annot__hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.75);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.kerp-annot__marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: grab;
+  touch-action: none;
+  line-height: 1;
+}
+.kerp-annot__marker:active { cursor: grabbing; }
+.kerp-annot__dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f97316;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+.kerp-annot__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.kerp-annot__del {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  cursor: pointer;
+}
+
+.kerp-annot__foot {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+.kerp-annot__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* The primary action sits hard right on every width. */
+.kerp-annot__actions > .btn:last-child { margin-left: auto; }
+
+@media (min-width: 901px) {
+  .kerp-annot {
+    inset: 5vh 50% auto 50%;
+    transform: translateX(-50%);
+    width: min(720px, 92vw);
+    max-height: 90vh;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    /* The second shadow is a full-viewport scrim — cheaper than a separate
+       backdrop element, and it can't be mis-stacked against the sheet. */
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.35), 0 0 0 100vmax rgba(15, 23, 42, 0.5);
+    overflow: hidden;
+  }
+  .kerp-annot__img { max-height: 52vh; }
 }

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
+import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { CheckIcon } from '../../components/icons.jsx';
@@ -145,91 +146,101 @@ export default function KamdhenuEquipmentProgressPage() {
     },
   ];
 
-  return (
-    <div className="page">
-      <div className="page__head page__head--row">
-        <div className="page__head-text">
-          <h1 className="page__title">Equipment Progress</h1>
-          <p className="page__subtitle">Every equipment unit by serial number, updated as job work progresses.</p>
-        </div>
-        <button
-          type="button"
-          className="btn btn--sm"
-          onClick={() => navigate('/kamdhenu/equipment-progress/mark-done')}
-        >
-          <CheckIcon size={15} /> Mark As Done
-        </button>
-      </div>
-
-      {/* Counts for the current site/search selection — deliberately NOT
-          narrowed by the status filter, so the four cards always add up to
-          Total. Each card also applies its status, so they double as filters. */}
-      {stats && (
-        <div className="kerp-stat-row">
-          {[
-            { key: '', label: 'Total Records', value: stats.total, accent: 'indigo' },
-            { key: 'PENDING', label: 'Pending', value: stats.pending, accent: 'amber' },
-            { key: 'IN_PROGRESS', label: 'In Progress', value: stats.inProgress, accent: 'violet' },
-            { key: 'DONE', label: 'Done', value: stats.done, accent: 'emerald' },
-          ].map((c) => (
-            <button
-              key={c.label}
-              type="button"
-              className={`stat-card kerp-stat-card kerp-stat-card--${c.accent} ${
-                status === c.key ? 'is-active' : ''
-              }`}
-              onClick={() => {
-                setStatus(c.key);
-                setPage(1);
-              }}
-            >
-              <span className="kerp-stat-card__value">{c.value}</span>
-              <span className="kerp-stat-card__label">{c.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="kerp-filter-bar">
-        {!isStaff && (
-          <div className="kerp-filter-bar__field">
-            <label className="field__label">Site</label>
-            <select
-              className="input"
-              value={siteId}
-              onChange={(e) => {
-                setSiteId(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All sites</option>
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.siteName}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+  const filters = (
+    <>
+      {!isStaff && (
         <div className="kerp-filter-bar__field">
-          <label className="field__label">Status</label>
+          <label className="field__label">Site</label>
           <select
             className="input"
-            value={status}
+            value={siteId}
             onChange={(e) => {
-              setStatus(e.target.value);
+              setSiteId(e.target.value);
               setPage(1);
             }}
           >
-            {STATUSES.map((s) => (
-              <option key={s || 'all'} value={s}>
-                {s ? STATUS_LABEL[s] : 'All statuses'}
+            <option value="">All sites</option>
+            {sites.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.siteName}
               </option>
             ))}
           </select>
         </div>
+      )}
+      <div className="kerp-filter-bar__field">
+        <label className="field__label">Status</label>
+        <select
+          className="input"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
+          {STATUSES.map((s) => (
+            <option key={s || 'all'} value={s}>
+              {s ? STATUS_LABEL[s] : 'All statuses'}
+            </option>
+          ))}
+        </select>
       </div>
+    </>
+  );
 
+  return (
+    <KamdhenuListPage
+      title="Equipment Progress"
+      subtitle="Every equipment unit by serial number, updated as job work progresses."
+      create={{
+        label: 'Mark As Done',
+        Icon: CheckIcon,
+        onClick: () => navigate('/kamdhenu/equipment-progress/mark-done'),
+      }}
+      search={search}
+      onSearchChange={(v) => {
+        setSearch(v);
+        setPage(1);
+      }}
+      searchPlaceholder="Serial, job work or work order number…"
+      filters={filters}
+      filterCount={[siteId, status].filter(Boolean).length}
+      onClearFilters={() => {
+        if (!isStaff) setSiteId('');
+        setStatus('');
+        setPage(1);
+      }}
+      beforeFilters={
+        /* Counts for the current site/search selection — deliberately NOT
+           narrowed by the status filter, so the four cards always add up to
+           Total. Each card also applies its status, so they double as filters. */
+        stats ? (
+          <div className="kerp-stat-row">
+            {[
+              { key: '', label: 'Total Records', value: stats.total, accent: 'indigo' },
+              { key: 'PENDING', label: 'Pending', value: stats.pending, accent: 'amber' },
+              { key: 'IN_PROGRESS', label: 'In Progress', value: stats.inProgress, accent: 'violet' },
+              { key: 'DONE', label: 'Done', value: stats.done, accent: 'emerald' },
+            ].map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                className={`stat-card kerp-stat-card kerp-stat-card--${c.accent} ${
+                  status === c.key ? 'is-active' : ''
+                }`}
+                onClick={() => {
+                  setStatus(c.key);
+                  setPage(1);
+                }}
+              >
+                <span className="kerp-stat-card__value">{c.value}</span>
+                <span className="kerp-stat-card__label">{c.label}</span>
+              </button>
+            ))}
+          </div>
+        ) : null
+      }
+    >
       <div className="panel">
         <KamdhenuDataTable
           columns={columns}
@@ -244,6 +255,6 @@ export default function KamdhenuEquipmentProgressPage() {
           emptyText="No equipment units recorded yet. They appear here as soon as a job work is created."
         />
       </div>
-    </div>
+    </KamdhenuListPage>
   );
 }

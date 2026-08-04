@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
+import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
 import Modal from '../../components/Modal.jsx';
-import { PlusIcon, EyeIcon, EditIcon, TrashIcon } from '../../components/icons.jsx';
+import { EyeIcon, EditIcon, TrashIcon } from '../../components/icons.jsx';
 
 export default function KamdhenuMaterialOutListPage() {
   const navigate = useNavigate();
@@ -32,16 +33,26 @@ export default function KamdhenuMaterialOutListPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+
+  // Holds the in-flight list request so a newer one can cancel it: the
+  // pages fire a request per (debounced) keystroke, and without this a slow
+  // earlier reply can land last and overwrite the newer results.
+  const abortRef = useRef(null);
   const load = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.materialOut.list({ page, q });
+      const res = await kamdhenuApi.materialOut.list({ page, q }, { signal: controller.signal });
       setRows(res.materialOuts || []);
       setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
+      // Superseded by a newer request — not an error the user caused.
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
       toast.error(err.message || 'Could not load material OUT vouchers');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -90,19 +101,17 @@ export default function KamdhenuMaterialOutListPage() {
   ];
 
   return (
-    <div className="page">
-      <div className="page__head page__head--row">
-        <div className="page__head-text">
-          <h1 className="page__title">Material OUT</h1>
-          <p className="page__subtitle">
-            Outward material against a work order — each voucher reduces the site's stock.
-          </p>
-        </div>
-        <button type="button" className="btn btn--sm" onClick={() => navigate('/kamdhenu/material-out/new')}>
-          <PlusIcon size={15} /> New OUT Voucher
-        </button>
-      </div>
-
+    <KamdhenuListPage
+      title="Material OUT"
+      subtitle="Outward material against a work order — each voucher reduces the site's stock."
+      create={{ label: 'New OUT Voucher', onClick: () => navigate('/kamdhenu/material-out/new') }}
+      search={search}
+      onSearchChange={(v) => {
+        setSearch(v);
+        setPage(1);
+      }}
+      searchPlaceholder="Search voucher number…"
+    >
       <KamdhenuDataTable
         columns={columns}
         rows={rows}
@@ -192,6 +201,6 @@ export default function KamdhenuMaterialOutListPage() {
         onConfirm={confirmDelete}
         onClose={() => setDeleting(null)}
       />
-    </div>
+    </KamdhenuListPage>
   );
 }

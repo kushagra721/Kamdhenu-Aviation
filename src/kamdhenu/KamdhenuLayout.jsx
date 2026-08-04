@@ -9,16 +9,8 @@ import {
   selectKamdhenuRole,
 } from '../store/slices/kamdhenuAuthSlice.js';
 import { KamdhenuToastProvider } from './components/KamdhenuToast.jsx';
+import { NAV, navForRole } from './kamdhenuNav.js';
 import {
-  HomeIcon,
-  TaskIcon,
-  BuildingIcon,
-  ActivityIcon,
-  GroupsIcon,
-  ReceiptIcon,
-  DatabaseIcon,
-  ReportsIcon,
-  SettingsIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ArrowLeftIcon,
@@ -28,74 +20,6 @@ import {
 
 const SIDEBAR_KEY = 'kamdhenu_sidebar'; // '1' = collapsed
 const THEME_KEY = 'kamdhenu_theme'; // 'dark' | 'light'
-
-const ALL = ['ADMIN', 'SUPERVISOR', 'MEMBER'];
-
-/** Sidebar definition — `roles` gates each entry; groups drop hidden children
- *  and disappear entirely when none remain. */
-const NAV = [
-  { type: 'link', to: '/kamdhenu/dashboard', label: 'Dashboard', Icon: HomeIcon, roles: ALL },
-  { type: 'link', to: '/kamdhenu/job-works', label: 'Job Work', Icon: TaskIcon, roles: ALL },
-  {
-    type: 'link',
-    to: '/kamdhenu/equipment-progress',
-    label: 'Equipment Progress',
-    Icon: ActivityIcon,
-    roles: ALL,
-  },
-  { type: 'section', label: 'Admin', roles: ['ADMIN'] },
-  { type: 'link', to: '/kamdhenu/sites', label: 'Sites', Icon: BuildingIcon, roles: ['ADMIN'] },
-  { type: 'link', to: '/kamdhenu/equipment', label: 'Equipment', Icon: ActivityIcon, roles: ['ADMIN'] },
-  { type: 'link', to: '/kamdhenu/members', label: 'Members', Icon: GroupsIcon, roles: ['ADMIN'] },
-  // Creating a work order is an action ON the list, not a second destination —
-  // the list page owns the "Create Work Order" button.
-  {
-    type: 'link',
-    to: '/kamdhenu/purchase-orders',
-    label: 'Work Order List',
-    Icon: ReceiptIcon,
-    roles: ['ADMIN'],
-    end: true,
-  },
-  {
-    type: 'group',
-    key: 'material',
-    label: 'Material Management',
-    Icon: DatabaseIcon,
-    roles: ALL,
-    children: [
-      { to: '/kamdhenu/materials', label: 'Material Master', roles: ['ADMIN'] },
-      { to: '/kamdhenu/material-in', label: 'Material IN', roles: ALL },
-      { to: '/kamdhenu/material-out', label: 'Material OUT', roles: ALL },
-      { to: '/kamdhenu/stock', label: 'Material Stock', roles: ALL },
-    ],
-  },
-  { type: 'link', to: '/kamdhenu/reports', label: 'Reports', Icon: ReportsIcon, roles: ['ADMIN'] },
-  { type: 'link', to: '/kamdhenu/settings', label: 'Settings', Icon: SettingsIcon, roles: ['ADMIN'] },
-];
-
-/** Filters NAV for a role: gates leaves, prunes group children, drops empty
- *  groups, and drops a section label with nothing visible under it. */
-const navForRole = (role) => {
-  const items = [];
-  NAV.forEach((item) => {
-    if (item.type === 'link') {
-      if (item.roles.includes(role)) items.push(item);
-    } else if (item.type === 'group') {
-      const children = item.children.filter((c) => c.roles.includes(role));
-      if (children.length) items.push({ ...item, children });
-    } else {
-      items.push(item); // section label — pruned below if empty
-    }
-  });
-  return items.filter((item, i) => {
-    if (item.type !== 'section') return true;
-    const rest = items.slice(i + 1);
-    const next = rest.findIndex((x) => x.type === 'section');
-    const span = next === -1 ? rest : rest.slice(0, next);
-    return span.length > 0;
-  });
-};
 
 const CRUMB_LABELS = {
   dashboard: 'Dashboard',
@@ -110,6 +34,10 @@ const CRUMB_LABELS = {
   stock: 'Material Stock',
   reports: 'Reports',
   settings: 'Settings',
+  more: 'More',
+  profile: 'Profile',
+  help: 'Help & Support',
+  about: 'About',
   new: 'New',
   edit: 'Edit',
 };
@@ -132,9 +60,6 @@ export default function KamdhenuLayout() {
   const [openGroups, setOpenGroups] = useState({});
 
   const items = navForRole(role);
-  // Drives the mobile "More" sheet. Purely presentational — the bar and sheet
-  // are CSS-hidden on desktop, so this costs nothing there.
-  const [moreOpen, setMoreOpen] = useState(false);
   const crumbs = crumbsFromPath(location.pathname);
 
   // Auto-expand whichever group owns the current route; close the mobile
@@ -275,14 +200,27 @@ export default function KamdhenuLayout() {
           <header className="kerp-topbar">
             <button
               type="button"
-              className="kerp-hamburger"
+              className="kerp-hamburger hide-on-mobile"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
             >
               <ListIcon size={20} />
             </button>
 
-            <nav className="kerp-crumbs" aria-label="Breadcrumb">
+            {/* Mobile identity block — replaces the page title, which the
+                bottom nav already communicates. Desktop keeps breadcrumbs and
+                its own right-hand user chip, both untouched. */}
+            <div className="kerp-topbar__me show-on-mobile">
+              <span className="org-badge sm">{(admin?.name || admin?.email || '?')[0].toUpperCase()}</span>
+              <span className="kerp-topbar__me-text">
+                <strong>{admin?.name || admin?.email}</strong>
+                <span className={`role-pill ${role === 'ADMIN' ? 'role-pill--admin' : 'role-pill--member'}`}>
+                  {role}
+                </span>
+              </span>
+            </div>
+
+            <nav className="kerp-crumbs hide-on-mobile" aria-label="Breadcrumb">
               {crumbs.map((label, i) => (
                 <span key={`${label}-${i}`} className="kerp-crumbs__item">
                   {i > 0 && <span className="kerp-crumbs__sep">/</span>}
@@ -292,6 +230,11 @@ export default function KamdhenuLayout() {
             </nav>
 
             <div className="kerp-topbar__spacer" />
+
+            {/* Page-supplied header actions (search / filter icons on mobile).
+                Rendered into by KamdhenuHeaderActions via a portal, so a page
+                can publish icons without the layout importing every page. */}
+            <div id="kerp-header-actions" className="kerp-topbar__actions" />
 
             <button
               type="button"
@@ -303,7 +246,7 @@ export default function KamdhenuLayout() {
               {dark ? '☀' : '☾'}
             </button>
 
-            <div className="kerp-userchip">
+            <div className="kerp-userchip hide-on-mobile">
               <span className="org-badge sm">{(admin?.name || admin?.email || '?')[0].toUpperCase()}</span>
               <span className="kerp-userchip__name">{admin?.name || admin?.email}</span>
               <span className={`role-pill ${role === 'ADMIN' ? 'role-pill--admin' : 'role-pill--member'}`}>
@@ -323,15 +266,7 @@ export default function KamdhenuLayout() {
             <KamdhenuFooter />
           </main>
 
-          <KamdhenuBottomNav
-            items={items}
-            open={moreOpen}
-            onToggle={() => setMoreOpen((v) => !v)}
-            onClose={() => setMoreOpen(false)}
-            onLogout={logout}
-            admin={admin}
-            role={role}
-          />
+          <KamdhenuBottomNav />
         </div>
       </div>
     </KamdhenuToastProvider>

@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
+import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
-import { PlusIcon, EyeIcon, TrashIcon } from '../../components/icons.jsx';
+import { EyeIcon, TrashIcon } from '../../components/icons.jsx';
 
 const statusTag = (status) =>
   status === 'DONE' ? (
@@ -36,6 +37,18 @@ export default function KamdhenuJobWorkListPage() {
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
+  // Drives the badge on the header's filter icon — search isn't counted,
+  // since it has its own icon and its own visible state.
+  const activeFilterCount = [siteId, poId, status, from, to].filter(Boolean).length;
+  const clearFilters = () => {
+    setSiteId('');
+    setPoId('');
+    setStatus('');
+    setFrom('');
+    setTo('');
+    setPage(1);
+  };
+
   useEffect(() => {
     const t = setTimeout(() => {
       setQ(search.trim());
@@ -64,16 +77,26 @@ export default function KamdhenuJobWorkListPage() {
     };
   }, []);
 
+
+  // Holds the in-flight list request so a newer one can cancel it: the
+  // pages fire a request per (debounced) keystroke, and without this a slow
+  // earlier reply can land last and overwrite the newer results.
+  const abortRef = useRef(null);
   const load = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.jobWorks.list({ page, q, siteId, poId, status, from, to });
+      const res = await kamdhenuApi.jobWorks.list({ page, q, siteId, poId, status, from, to }, { signal: controller.signal });
       setRows(res.jobWorks || []);
       setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
+      // Superseded by a newer request — not an error the user caused.
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
       toast.error(err.message || 'Could not load job works');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -115,98 +138,101 @@ export default function KamdhenuJobWorkListPage() {
     { key: 'status', label: 'Status', render: (r) => statusTag(r.status) },
   ];
 
+  const filters = (
+    <>
+      <div className="field">
+        <label className="field__label">Site</label>
+        <select
+          className="input"
+          value={siteId}
+          onChange={(e) => {
+            setSiteId(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All sites</option>
+          {sites.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.siteName}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label className="field__label">Work Order</label>
+        <select
+          className="input"
+          value={poId}
+          onChange={(e) => {
+            setPoId(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All work orders</option>
+          {pos.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.poNumber} — {p.siteName}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label className="field__label">Status</label>
+        <select
+          className="input"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All</option>
+          <option value="IN_PROGRESS">In Progress</option>
+          <option value="DONE">Done</option>
+        </select>
+      </div>
+      <div className="field">
+        <label className="field__label">From</label>
+        <input
+          className="input"
+          type="date"
+          value={from}
+          onChange={(e) => {
+            setFrom(e.target.value);
+            setPage(1);
+          }}
+        />
+      </div>
+      <div className="field">
+        <label className="field__label">To</label>
+        <input
+          className="input"
+          type="date"
+          value={to}
+          onChange={(e) => {
+            setTo(e.target.value);
+            setPage(1);
+          }}
+        />
+      </div>
+    </>
+  );
+
   return (
-    <div className="page">
-      <div className="page__head page__head--row">
-        <div className="page__head-text">
-          <h1 className="page__title">Job Work</h1>
-          <p className="page__subtitle">
-            Job work entries — started quantity, workers and before/after pictures.
-          </p>
-        </div>
-        <button type="button" className="btn btn--sm" onClick={() => navigate('/kamdhenu/job-works/new')}>
-          <PlusIcon size={15} /> Create Job Work
-        </button>
-      </div>
-
-      <div className="kerp-filter-bar">
-        <div className="field">
-          <label className="field__label">Site</label>
-          <select
-            className="input"
-            value={siteId}
-            onChange={(e) => {
-              setSiteId(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All sites</option>
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.siteName}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label className="field__label">Work Order</label>
-          <select
-            className="input"
-            value={poId}
-            onChange={(e) => {
-              setPoId(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All work orders</option>
-            {pos.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.poNumber} — {p.siteName}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label className="field__label">Status</label>
-          <select
-            className="input"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="DONE">Done</option>
-          </select>
-        </div>
-        <div className="field">
-          <label className="field__label">From</label>
-          <input
-            className="input"
-            type="date"
-            value={from}
-            onChange={(e) => {
-              setFrom(e.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
-        <div className="field">
-          <label className="field__label">To</label>
-          <input
-            className="input"
-            type="date"
-            value={to}
-            onChange={(e) => {
-              setTo(e.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
-      </div>
-
+    <KamdhenuListPage
+      title="Job Work"
+      subtitle="Job work entries — started quantity, workers and before/after pictures."
+      create={{ label: 'Create Job Work', onClick: () => navigate('/kamdhenu/job-works/new') }}
+      search={search}
+      onSearchChange={(v) => {
+        setSearch(v);
+        setPage(1);
+      }}
+      searchPlaceholder="Search JW number…"
+      filters={filters}
+      filterCount={activeFilterCount}
+      onClearFilters={clearFilters}
+    >
       <KamdhenuDataTable
         columns={columns}
         rows={rows}
@@ -250,6 +276,6 @@ export default function KamdhenuJobWorkListPage() {
         onConfirm={confirmDelete}
         onClose={() => setDeleting(null)}
       />
-    </div>
+    </KamdhenuListPage>
   );
 }

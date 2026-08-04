@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
+import KamdhenuImageAnnotator from '../components/KamdhenuImageAnnotator.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, TrashIcon } from '../../components/icons.jsx';
 
@@ -45,6 +46,8 @@ export default function KamdhenuJobWorkFormPage() {
   // both steps) so it survives Back/Next switches.
   const [units, setUnits] = useState([]);
   const [uploadingIdx, setUploadingIdx] = useState(null);
+  // The picked-but-not-yet-uploaded photo, held while the user labels it.
+  const [annotating, setAnnotating] = useState(null); // { idx, file }
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -151,7 +154,7 @@ export default function KamdhenuJobWorkFormPage() {
     setUnitErrors((list) => list.filter((i) => i !== idx));
   };
 
-  const onPickUnitFile = async (idx, e) => {
+  const onPickUnitFile = (idx, e) => {
     const file = e.target.files?.[0];
     e.target.value = ''; // allow re-picking the same file after remove
     if (!file) return;
@@ -163,12 +166,20 @@ export default function KamdhenuJobWorkFormPage() {
       toast.error('Please choose an image file');
       return;
     }
+    // Label it before it goes anywhere — the annotator returns the flattened
+    // image, so only one upload ever happens per unit.
+    setAnnotating({ idx, file });
+  };
+
+  const uploadAnnotated = async ({ file, serial }) => {
+    const { idx } = annotating;
+    setAnnotating(null);
     setUploadingIdx(idx);
     try {
       const res = await kamdhenuApi.upload([file]);
       const url = res.files?.[0]?.url;
       if (!url) throw new Error('Upload failed');
-      setUnitField(idx, { beforeImageUrl: url });
+      setUnitField(idx, { beforeImageUrl: url, serialNumber: serial });
     } catch (err) {
       toast.error(err.message || 'Could not upload the picture');
     } finally {
@@ -502,6 +513,14 @@ export default function KamdhenuJobWorkFormPage() {
           </div>
         )}
       </form>
+      {annotating && (
+        <KamdhenuImageAnnotator
+          file={annotating.file}
+          initialSerial={units[annotating.idx]?.serialNumber || ''}
+          onCancel={() => setAnnotating(null)}
+          onApply={uploadAnnotated}
+        />
+      )}
     </div>
   );
 }

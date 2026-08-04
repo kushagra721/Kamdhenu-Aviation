@@ -1,29 +1,39 @@
+import { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectKamdhenuRole } from '../store/slices/kamdhenuAuthSlice.js';
 import KamdhenuLogin from './KamdhenuLogin.jsx';
 import KamdhenuProtectedRoute from './KamdhenuProtectedRoute.jsx';
 import KamdhenuLayout from './KamdhenuLayout.jsx';
-import KamdhenuDashboardPage from './pages/KamdhenuDashboardPage.jsx';
-import KamdhenuJobWorkListPage from './pages/KamdhenuJobWorkListPage.jsx';
-import KamdhenuJobWorkFormPage from './pages/KamdhenuJobWorkFormPage.jsx';
-import KamdhenuSitesPage from './pages/KamdhenuSitesPage.jsx';
-import KamdhenuMaterialsPage from './pages/KamdhenuMaterialsPage.jsx';
-import KamdhenuMembersPage from './pages/KamdhenuMembersPage.jsx';
-import KamdhenuEquipmentPage from './pages/KamdhenuEquipmentPage.jsx';
-import KamdhenuPoListPage from './pages/KamdhenuPoListPage.jsx';
-import KamdhenuPoFormPage from './pages/KamdhenuPoFormPage.jsx';
-import KamdhenuPoDetailPage from './pages/KamdhenuPoDetailPage.jsx';
-import KamdhenuMaterialInListPage from './pages/KamdhenuMaterialInListPage.jsx';
-import KamdhenuMaterialInFormPage from './pages/KamdhenuMaterialInFormPage.jsx';
-import KamdhenuMaterialOutListPage from './pages/KamdhenuMaterialOutListPage.jsx';
-import KamdhenuMaterialOutFormPage from './pages/KamdhenuMaterialOutFormPage.jsx';
-import KamdhenuJobWorkViewPage from './pages/KamdhenuJobWorkViewPage.jsx';
-import KamdhenuEquipmentProgressPage from './pages/KamdhenuEquipmentProgressPage.jsx';
-import KamdhenuMarkDonePage from './pages/KamdhenuMarkDonePage.jsx';
-import KamdhenuStockPage from './pages/KamdhenuStockPage.jsx';
-import KamdhenuReportsPage from './pages/KamdhenuReportsPage.jsx';
-import KamdhenuSettingsPage from './pages/KamdhenuSettingsPage.jsx';
+
+/* Route-level code splitting: a page's code is fetched the first time it is
+   opened, instead of every page shipping in the initial bundle. The layout,
+   guards and login stay eager — they are on the critical path for every
+   single load, so deferring them would only add a round trip. */
+const KamdhenuDashboardPage = lazy(() => import('./pages/KamdhenuDashboardPage.jsx'));
+const KamdhenuJobWorkListPage = lazy(() => import('./pages/KamdhenuJobWorkListPage.jsx'));
+const KamdhenuJobWorkFormPage = lazy(() => import('./pages/KamdhenuJobWorkFormPage.jsx'));
+const KamdhenuSitesPage = lazy(() => import('./pages/KamdhenuSitesPage.jsx'));
+const KamdhenuMaterialsPage = lazy(() => import('./pages/KamdhenuMaterialsPage.jsx'));
+const KamdhenuMembersPage = lazy(() => import('./pages/KamdhenuMembersPage.jsx'));
+const KamdhenuEquipmentPage = lazy(() => import('./pages/KamdhenuEquipmentPage.jsx'));
+const KamdhenuPoListPage = lazy(() => import('./pages/KamdhenuPoListPage.jsx'));
+const KamdhenuPoFormPage = lazy(() => import('./pages/KamdhenuPoFormPage.jsx'));
+const KamdhenuPoDetailPage = lazy(() => import('./pages/KamdhenuPoDetailPage.jsx'));
+const KamdhenuMaterialInListPage = lazy(() => import('./pages/KamdhenuMaterialInListPage.jsx'));
+const KamdhenuMaterialInFormPage = lazy(() => import('./pages/KamdhenuMaterialInFormPage.jsx'));
+const KamdhenuMaterialOutListPage = lazy(() => import('./pages/KamdhenuMaterialOutListPage.jsx'));
+const KamdhenuMaterialOutFormPage = lazy(() => import('./pages/KamdhenuMaterialOutFormPage.jsx'));
+const KamdhenuJobWorkViewPage = lazy(() => import('./pages/KamdhenuJobWorkViewPage.jsx'));
+const KamdhenuEquipmentProgressPage = lazy(() => import('./pages/KamdhenuEquipmentProgressPage.jsx'));
+const KamdhenuMarkDonePage = lazy(() => import('./pages/KamdhenuMarkDonePage.jsx'));
+const KamdhenuStockPage = lazy(() => import('./pages/KamdhenuStockPage.jsx'));
+const KamdhenuReportsPage = lazy(() => import('./pages/KamdhenuReportsPage.jsx'));
+const KamdhenuSettingsPage = lazy(() => import('./pages/KamdhenuSettingsPage.jsx'));
+const KamdhenuMorePage = lazy(() => import('./pages/KamdhenuMorePage.jsx'));
+const KamdhenuProfilePage = lazy(() => import('./pages/KamdhenuProfilePage.jsx'));
+const KamdhenuHelpPage = lazy(() => import('./pages/KamdhenuHelpPage.jsx'));
+const KamdhenuAboutPage = lazy(() => import('./pages/KamdhenuAboutPage.jsx'));
 
 /** Redirects to the dashboard when the signed-in role isn't in `roles` —
  *  route-level twin of the sidebar's role filtering. */
@@ -47,6 +57,7 @@ const adminOrSupervisor = (page) => <RequireRole roles={['ADMIN', 'SUPERVISOR']}
  *  route — dashboard for a verified session, login otherwise. */
 export default function KamdhenuApp({ nativeEntryPath }) {
   return (
+    <Suspense fallback={<div className="page"><div className="panel__empty"><span className="spinner" /></div></div>}>
     <Routes>
       {nativeEntryPath && <Route path="/" element={<Navigate to={nativeEntryPath} replace />} />}
       <Route path="/kamdhenu/login" element={<KamdhenuLogin />} />
@@ -101,8 +112,17 @@ export default function KamdhenuApp({ nativeEntryPath }) {
         <Route path="stock" element={<KamdhenuStockPage />} />
         <Route path="reports" element={adminOrSupervisor(<KamdhenuReportsPage />)} />
         <Route path="settings" element={adminOnly(<KamdhenuSettingsPage />)} />
+
+        {/* "More" and its sub-pages — the mobile menu, open to every role.
+            They sit under /more/* so the bottom bar's More stays highlighted
+            while you're inside one of them (NavLink prefix-matches). */}
+        <Route path="more" element={<KamdhenuMorePage />} />
+        <Route path="more/profile" element={<KamdhenuProfilePage />} />
+        <Route path="more/help" element={<KamdhenuHelpPage />} />
+        <Route path="more/about" element={<KamdhenuAboutPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/kamdhenu/login" replace />} />
     </Routes>
+    </Suspense>
   );
 }

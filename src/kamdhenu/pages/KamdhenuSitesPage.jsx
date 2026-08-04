@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef} from 'react';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
+import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
-import { PlusIcon, EditIcon, TrashIcon } from '../../components/icons.jsx';
+import { EditIcon, TrashIcon } from '../../components/icons.jsx';
 
 export default function KamdhenuSitesPage() {
   const toast = useKamdhenuToast();
@@ -34,16 +35,26 @@ export default function KamdhenuSitesPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+
+  // Holds the in-flight list request so a newer one can cancel it: the
+  // pages fire a request per (debounced) keystroke, and without this a slow
+  // earlier reply can land last and overwrite the newer results.
+  const abortRef = useRef(null);
   const load = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.sites.list({ page, q });
+      const res = await kamdhenuApi.sites.list({ page, q }, { signal: controller.signal });
       setRows(res.sites || []);
       setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
+      // Superseded by a newer request — not an error the user caused.
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
       toast.error(err.message || 'Could not load sites');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -107,17 +118,17 @@ export default function KamdhenuSitesPage() {
   ];
 
   return (
-    <div className="page">
-      <div className="page__head page__head--row">
-        <div className="page__head-text">
-          <h1 className="page__title">Sites</h1>
-          <p className="page__subtitle">Construction sites.</p>
-        </div>
-        <button type="button" className="btn btn--sm" onClick={openAdd}>
-          <PlusIcon size={15} /> Add Site
-        </button>
-      </div>
-
+    <KamdhenuListPage
+      title="Sites"
+      subtitle="Construction sites."
+      create={{ label: 'Add Site', onClick: openAdd }}
+      search={search}
+      onSearchChange={(v) => {
+        setSearch(v);
+        setPage(1);
+      }}
+      searchPlaceholder="Search sites…"
+    >
       <KamdhenuDataTable
         columns={columns}
         rows={rows}
@@ -185,6 +196,6 @@ export default function KamdhenuSitesPage() {
         onConfirm={confirmDelete}
         onClose={() => setDeleting(null)}
       />
-    </div>
+    </KamdhenuListPage>
   );
 }

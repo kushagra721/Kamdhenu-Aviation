@@ -16,17 +16,18 @@ const PAINTS_URL = 'https://www.kamdhenupaints.com/';
  */
 export default function KamdhenuFooter({ label = 'Managed by', variant, className = '' }) {
   return (
-    <div className={`kerp-footer ${variant === 'dark' ? 'kerp-footer--dark' : ''} ${className}`.trim()}>
-      <span className="kerp-footer__text">{label}</span>
-      <a
-        className="kerp-footer__link"
-        href={PAINTS_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Kamdhenu Paints"
-      >
-        <img className="kerp-footer__logo" src={logo} alt="Kamdhenu Paints" />
-      </a>
-    </div>
+    <></>
+    // <div className={`kerp-footer ${variant === 'dark' ? 'kerp-footer--dark' : ''} ${className}`.trim()}>
+    //   <span className="kerp-footer__text">{label}</span>
+    //   <a
+    //     className="kerp-footer__link"
+    //     href={PAINTS_URL}
+    //     target="_blank"
+    //     rel="noopener noreferrer"
+    //     aria-label="Kamdhenu Paints"
+    //   >
+    //     <img className="kerp-footer__logo" src={logo} alt="Kamdhenu Paints" />
+    //   </a>
+    // </div>
   );
 }

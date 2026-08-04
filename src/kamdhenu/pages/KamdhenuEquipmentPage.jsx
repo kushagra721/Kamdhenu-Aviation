@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef} from 'react';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
+import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
-import { PlusIcon, EditIcon, TrashIcon } from '../../components/icons.jsx';
+import { EditIcon, TrashIcon } from '../../components/icons.jsx';
 
 /** Equipment = a WORK TYPE (Shuttering, Plaster, Flooring, Painting…) that
  *  POs order quantities of and job works record done quantity against. */
@@ -34,16 +35,26 @@ export default function KamdhenuEquipmentPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+
+  // Holds the in-flight list request so a newer one can cancel it: the
+  // pages fire a request per (debounced) keystroke, and without this a slow
+  // earlier reply can land last and overwrite the newer results.
+  const abortRef = useRef(null);
   const load = async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.equipment.list({ page, q });
+      const res = await kamdhenuApi.equipment.list({ page, q }, { signal: controller.signal });
       setRows(res.equipment || []);
       setTotalPages(res.pagination?.totalPages || 1);
     } catch (err) {
+      // Superseded by a newer request — not an error the user caused.
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
       toast.error(err.message || 'Could not load equipment');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
@@ -108,17 +119,17 @@ export default function KamdhenuEquipmentPage() {
   ];
 
   return (
-    <div className="page">
-      <div className="page__head page__head--row">
-        <div className="page__head-text">
-          <h1 className="page__title">Equipment</h1>
-          <p className="page__subtitle">Work types (Shuttering, Plaster, Flooring, Painting…) used on work orders.</p>
-        </div>
-        <button type="button" className="btn btn--sm" onClick={openAdd}>
-          <PlusIcon size={15} /> Add Equipment
-        </button>
-      </div>
-
+    <KamdhenuListPage
+      title="Equipment"
+      subtitle="Work types (Shuttering, Plaster, Flooring, Painting…) used on work orders."
+      create={{ label: 'Add Equipment', onClick: openAdd }}
+      search={search}
+      onSearchChange={(v) => {
+        setSearch(v);
+        setPage(1);
+      }}
+      searchPlaceholder="Search equipment…"
+    >
       <KamdhenuDataTable
         columns={columns}
         rows={rows}
@@ -178,6 +189,6 @@ export default function KamdhenuEquipmentPage() {
         onConfirm={confirmDelete}
         onClose={() => setDeleting(null)}
       />
-    </div>
+    </KamdhenuListPage>
   );
 }

@@ -269,6 +269,20 @@ export const CameraIcon = ({ size, ...p }) => (
 );
 
 /** Gallery / picture-library mark — pairs with CameraIcon on the image picker. */
+export const CloseIcon = ({ size, ...p }) => (
+  <svg {...base(size)} {...p}>
+    <path d="M18 6 6 18M6 6l12 12" />
+  </svg>
+);
+
+export const HelpIcon = ({ size, ...p }) => (
+  <svg {...base(size)} {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9a2.5 2.5 0 1 1 3.2 2.4c-.7.25-1.2.9-1.2 1.7v.4" />
+    <path d="M12 17h.01" />
+  </svg>
+);
+
 export const ImageIcon = ({ size, ...p }) => (
   <svg {...base(size)} {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
