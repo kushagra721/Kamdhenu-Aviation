@@ -26,6 +26,12 @@ export function useKerpIsMobile() {
  * `columns`: [{ key, label, render?(row) }] — `render` wins over `row[key]`.
  * `actions(row)`: optional trailing cell (buttons); row `onRowClick` skips
  * clicks that started inside it.
+ *
+ * Two mobile-only knobs, because a phone card is not a narrow table row:
+ * `mobileColumns` lists the keys worth showing there (a 12-column row becomes
+ * an unreadable wall of label/value pairs), and `hideActionsOnMobile` drops the
+ * per-row icon buttons in favour of tapping the card — the actions then live on
+ * the detail page, where there is room for them. Desktop ignores both.
  */
 export default function KamdhenuDataTable({
   columns,
@@ -39,10 +45,18 @@ export default function KamdhenuDataTable({
   searchPlaceholder = 'Search…',
   actions,
   onRowClick,
+  mobileColumns,
+  hideActionsOnMobile = false,
   emptyText = 'Nothing here yet.',
 }) {
   const colCount = columns.length + (actions ? 1 : 0);
   const isMobile = useKerpIsMobile();
+
+  // Keep the caller's declared order rather than the order of `mobileColumns`,
+  // so a card reads top-to-bottom the same way the table reads left-to-right.
+  const cardColumns =
+    isMobile && mobileColumns ? columns.filter((c) => mobileColumns.includes(c.key)) : columns;
+  const showCardActions = actions && !hideActionsOnMobile;
 
   const cellValue = (c, row) => (c.render ? c.render(row) : row[c.key] ?? '—');
 
@@ -67,13 +81,13 @@ export default function KamdhenuDataTable({
             className={`kerp-card ${onRowClick ? 'kerp-card--click' : ''}`}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
           >
-            {columns.map((c) => (
+            {cardColumns.map((c) => (
               <div key={c.key} className="kerp-card__row">
                 <span className="kerp-card__label">{c.label}</span>
                 <span className="kerp-card__value">{cellValue(c, row)}</span>
               </div>
             ))}
-            {actions && (
+            {showCardActions && (
               <div className="kerp-card__actions" onClick={(e) => e.stopPropagation()}>
                 {actions(row)}
               </div>

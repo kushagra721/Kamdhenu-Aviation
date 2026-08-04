@@ -7,6 +7,7 @@ import { bootstrap } from './store/slices/authSlice.js';
 import { bootstrapPlatform } from './store/slices/platformAuthSlice.js';
 import { bootstrapKamdhenu } from './store/slices/kamdhenuAuthSlice.js';
 import { isNativeApp } from './utils/native.js';
+import { initKeyboardInset } from './utils/keyboardInset.js';
 import './styles/global.css';
 
 // The Android/iOS build takes an entirely separate path and is checked FIRST,
@@ -18,6 +19,11 @@ import './styles/global.css';
 // bootstrapping, since which session to restore isn't known until the company
 // code has picked a product.
 const isNative = isNativeApp();
+
+// Track the on-screen keyboard for the whole app. Started once here rather than
+// per page: it's a document-level concern, it's idempotent, and a page-level
+// listener would miss the keyboard being open across a navigation.
+initKeyboardInset();
 
 // Platform (Super Admin / Reseller) mode: the platform's own dedicated
 // hostname, OR a `?portal=` query param — on ANY hostname, by explicit

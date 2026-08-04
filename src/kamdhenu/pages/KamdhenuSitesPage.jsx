@@ -15,6 +15,7 @@ export default function KamdhenuSitesPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
 
@@ -49,6 +50,7 @@ export default function KamdhenuSitesPage() {
       const res = await kamdhenuApi.sites.list({ page, q }, { signal: controller.signal });
       setRows(res.sites || []);
       setTotalPages(res.pagination?.totalPages || 1);
+      setTotal(res.pagination?.total ?? 0);
     } catch (err) {
       // Superseded by a newer request — not an error the user caused.
       if (controller.signal.aborted || err?.name === 'AbortError') return;
@@ -128,6 +130,8 @@ export default function KamdhenuSitesPage() {
         setPage(1);
       }}
       searchPlaceholder="Search sites…"
+      count={total}
+      countLabel="Sites"
     >
       <KamdhenuDataTable
         columns={columns}

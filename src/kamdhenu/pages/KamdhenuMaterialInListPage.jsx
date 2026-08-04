@@ -6,7 +6,6 @@ import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
-import Modal from '../../components/Modal.jsx';
 import { EyeIcon, EditIcon, TrashIcon } from '../../components/icons.jsx';
 
 export default function KamdhenuMaterialInListPage() {
@@ -17,11 +16,10 @@ export default function KamdhenuMaterialInListPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
 
-  const [viewing, setViewing] = useState(null); // full voucher (with items)
-  const [viewLoading, setViewLoading] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
@@ -47,6 +45,7 @@ export default function KamdhenuMaterialInListPage() {
       const res = await kamdhenuApi.materialIn.list({ page, q }, { signal: controller.signal });
       setRows(res.materialIns || []);
       setTotalPages(res.pagination?.totalPages || 1);
+      setTotal(res.pagination?.total ?? 0);
     } catch (err) {
       // Superseded by a newer request — not an error the user caused.
       if (controller.signal.aborted || err?.name === 'AbortError') return;
@@ -60,19 +59,6 @@ export default function KamdhenuMaterialInListPage() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, q]);
-
-  const openView = async (row) => {
-    setViewLoading(true);
-    setViewing(row);
-    try {
-      const res = await kamdhenuApi.materialIn.get(row.id);
-      setViewing(res.materialIn || row);
-    } catch (err) {
-      toast.error(err.message || 'Could not load the voucher');
-    } finally {
-      setViewLoading(false);
-    }
-  };
 
   const confirmDelete = async () => {
     setDeleteBusy(true);
@@ -111,6 +97,8 @@ export default function KamdhenuMaterialInListPage() {
         setPage(1);
       }}
       searchPlaceholder="Search voucher number…"
+      count={total}
+      countLabel="Vouchers"
     >
       <KamdhenuDataTable
         columns={columns}
@@ -123,9 +111,18 @@ export default function KamdhenuMaterialInListPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search voucher number…"
         emptyText="No material IN vouchers yet."
+        // Actions live on the detail page on a phone; the card opens it on tap.
+        mobileColumns={['voucherNumber', 'inDate', 'siteName', 'poNumber']}
+        hideActionsOnMobile
+        onRowClick={(row) => navigate(`/kamdhenu/material-in/${row.id}`)}
         actions={(row) => (
           <>
-            <button type="button" className="icon-btn" title="View items" onClick={() => openView(row)}>
+            <button
+              type="button"
+              className="icon-btn"
+              title="View"
+              onClick={() => navigate(`/kamdhenu/material-in/${row.id}`)}
+            >
               <EyeIcon size={15} />
             </button>
             <button
@@ -148,48 +145,6 @@ export default function KamdhenuMaterialInListPage() {
         )}
       />
 
-      {viewing && (
-        <Modal title={`Voucher ${viewing.voucherNumber}`} onClose={() => setViewing(null)}>
-          <div className="kerp-detail-grid">
-            <div>
-              <div className="field__label">Date</div>
-              <div>{fmtDate(viewing.inDate)}</div>
-            </div>
-            <div>
-              <div className="field__label">Site</div>
-              <div>{viewing.siteName || '—'}</div>
-            </div>
-            <div>
-              <div className="field__label">Work Order No</div>
-              <div>{viewing.poNumber || '—'}</div>
-            </div>
-          </div>
-          {viewLoading ? (
-            <div className="panel__empty">
-              <span className="spinner" /> Loading items…
-            </div>
-          ) : (
-            <div className="table-wrap kerp-mini-table" style={{ marginTop: 14 }}>
-              <table className="task-table">
-                <thead>
-                  <tr>
-                    <th>Material</th>
-                    <th>Quantity</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(viewing.items || []).map((it, i) => (
-                    <tr key={i} className="kerp-table__row--static">
-                      <td className="task-table__name">{it.materialName}</td>
-                      <td>{fmtQty(it.quantity)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Modal>
-      )}
 
       <KamdhenuConfirmDialog
         open={!!deleting}

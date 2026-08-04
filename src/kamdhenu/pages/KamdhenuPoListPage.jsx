@@ -15,6 +15,7 @@ export default function KamdhenuPoListPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [sites, setSites] = useState([]);
@@ -53,6 +54,7 @@ export default function KamdhenuPoListPage() {
         if (cancelled) return;
         setRows(res.purchaseOrders || []);
         setTotalPages(res.pagination?.totalPages || 1);
+        setTotal(res.pagination?.total ?? 0);
       } catch (err) {
         if (!cancelled) toast.error(err.message || 'Could not load work orders');
       } finally {
@@ -105,6 +107,8 @@ export default function KamdhenuPoListPage() {
         setPage(1);
       }}
       searchPlaceholder="Search WO number…"
+      count={total}
+      countLabel="Work Orders"
       filters={filters}
       filterCount={siteId ? 1 : 0}
       onClearFilters={() => {

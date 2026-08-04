@@ -194,7 +194,7 @@ export default function KamdhenuMaterialInFormPage() {
               <tbody>
                 {items.map((it, i) => (
                   <tr key={i} className="kerp-table__row--static">
-                    <td>
+                    <td data-label="Material">
                       <select
                         className="input"
                         value={it.materialId}
@@ -208,7 +208,7 @@ export default function KamdhenuMaterialInFormPage() {
                         ))}
                       </select>
                     </td>
-                    <td>
+                    <td data-label="Quantity Received">
                       <input
                         className="input"
                         type="number"
@@ -218,7 +218,7 @@ export default function KamdhenuMaterialInFormPage() {
                         onChange={(e) => setItem(i, { quantity: e.target.value })}
                       />
                     </td>
-                    <td>
+                    <td data-label="" className="kerp-items-table__actions">
                       <button
                         type="button"
                         className="icon-btn icon-btn--danger"

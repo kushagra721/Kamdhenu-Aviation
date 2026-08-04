@@ -11056,11 +11056,19 @@ a.btn {
 
 /* --- Phones (≤720px) ------------------------------------------------------ */
 @media (max-width: 720px) {
-  /* Forms and detail grids collapse to a single column. These were fixed
-     `1fr 1fr` grids, which is what pushed inputs off-screen at 360px. */
-  .kerp-form-row,
-  .kerp-detail-grid {
+  /* Forms collapse to a single column — these were fixed `1fr 1fr` grids,
+     which is what pushed inputs off-screen at 360px. A detail grid is NOT
+     included: its cells are a short label over a short value, so one column
+     just makes the page twice as long to scroll. It keeps two columns and
+     tightens the gutter instead. */
+  .kerp-form-row {
     grid-template-columns: 1fr;
+  }
+
+  .kerp-detail-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px 14px;
+    font-size: 13.5px;
   }
 
   /* Filter controls each take the full width instead of squeezing onto one
@@ -11761,4 +11769,261 @@ a.btn {
     overflow: hidden;
   }
   .kerp-annot__img { max-height: 52vh; }
+}
+
+/* ==========================================================================
+   Kamdhenu — list page record count, header back button, vertical filters
+   ========================================================================== */
+
+/* The mobile heading is hidden (the bottom bar says where you are), which left
+   a blank strip at the top of every list. It carries the record count instead. */
+.kerp-count {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.kerp-count strong {
+  font-size: 15px;
+  color: var(--text);
+  font-weight: 700;
+}
+
+@media (min-width: 901px) {
+  /* On desktop the heading is visible, so the count tucks under it rather than
+     claiming a row of its own. */
+  .kerp-count {
+    margin-top: -6px;
+  }
+}
+
+.kerp-topbar__back {
+  margin-right: 2px;
+  flex-shrink: 0;
+}
+
+/* Filters stack vertically inside the drawer.
+   `.kerp-filter-bar` is a horizontal wrapping flex row on desktop, which is
+   right for the inline bar but wrong in a 320px drawer — the fields sat side by
+   side and ran past the edge. Scoped to the drawer so the desktop bar is
+   untouched. */
+@media (max-width: 900px) {
+  .kerp-drawer__body .kerp-filter-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 14px;
+    margin-bottom: 0;
+    width: 100%;
+  }
+
+  .kerp-drawer__body .kerp-filter-bar .field,
+  .kerp-drawer__body .kerp-filter-bar .kerp-filter-bar__field {
+    /* The desktop `min-width: 160px` is what forced two fields onto one row. */
+    min-width: 0;
+    width: 100%;
+  }
+
+  .kerp-drawer__body .kerp-filter-bar .input,
+  .kerp-drawer__body .kerp-filter-bar select.input {
+    width: 100%;
+    /* 16px stops iOS/Android auto-zooming the page when the field takes focus. */
+    font-size: 16px;
+  }
+
+  .kerp-drawer__body .kerp-filter-bar__check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+}
+
+/* Inner pages now get a back button in the mobile header, so a page's own
+   in-content "Back" link is a second control doing the same job. Desktop has
+   no header back button (it has breadcrumbs and a sidebar), so it keeps this.
+   Scoped to the Kamdhenu shell — the Task Pro app has no header back button. */
+@media (max-width: 900px) {
+  .kerp-content .back-btn {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Kamdhenu mobile — tighter gutters, header page title, rollup card
+   The side spacing used to stack three times over: the content's 20px padding,
+   the panel's 20px, and the card's 14px, leaving a narrow column of content
+   inside three nested margins on a 360px screen.
+   ========================================================================== */
+@media (max-width: 720px) {
+  .kerp-content {
+    padding-top: 12px;
+    /* env() still wins on a notched device — this only lowers the floor. */
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+
+  /* The panel is the card on mobile; its inner card supplies the padding. */
+  .kerp-content .panel {
+    padding: 12px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+
+  .kerp-content .panel__head {
+    margin-bottom: 10px;
+  }
+
+  .kerp-content .kerp-card {
+    padding: 11px 12px;
+    gap: 6px;
+  }
+
+  .kerp-content .kerp-cards {
+    gap: 8px;
+  }
+
+  /* A tapped card must look tappable. */
+  .kerp-content .kerp-card--click:active {
+    background: var(--surface-2);
+  }
+}
+
+/* Page name beside the mobile back button — an inner page has no other way to
+   say where you are (the bottom bar only labels the four root tabs). */
+.kerp-topbar__title {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The "Total" rollup, as a card on mobile. */
+.kerp-minicard--total {
+  border-color: var(--primary);
+  background: var(--surface-2);
+}
+.kerp-minicard--total .kerp-minicard__value {
+  font-weight: 700;
+}
+
+/* A destructive action rendered as a normal button rather than an icon. */
+.kerp-danger-btn {
+  color: var(--danger, #dc2626);
+}
+
+/* ==========================================================================
+   Kamdhenu mobile — voucher item rows as cards, header page actions
+   ========================================================================== */
+
+/* The Material IN/OUT edit forms put a material picker, a quantity input and a
+   remove button in one table row. At 360px that row cannot fit, so the table
+   scrolled sideways and the quantity column sat off-screen — you could not see
+   what you were typing.
+   Handled in CSS rather than by extracting a component, because the OUT form
+   carries extra per-row stock hints that a shared component would have to
+   special-case; this way both forms keep their exact markup and logic. */
+@media (max-width: 720px) {
+  .kerp-items-table,
+  .kerp-items-table table,
+  .kerp-items-table tbody,
+  .kerp-items-table tr,
+  .kerp-items-table td {
+    display: block;
+    width: 100%;
+    /* `.task-table` carries `min-width: 640px` so wide data tables scroll
+       inside their wrapper. Stacking the rows is pointless while that stays:
+       the block-level table is still 640px, so the wrapper keeps scrolling and
+       the fields sit off-screen. Resetting it is what actually makes the cards
+       fit — do not drop this line. */
+    min-width: 0;
+  }
+
+  /* Column headings have nowhere to sit once rows stack; each cell captions
+     itself from data-label instead. */
+  .kerp-items-table thead {
+    display: none;
+  }
+
+  .kerp-items-table {
+    overflow-x: visible; /* it was a .table-wrap — nothing left to scroll */
+  }
+
+  .kerp-items-table tr {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+    background: var(--surface);
+  }
+
+  .kerp-items-table td {
+    padding: 0 0 10px;
+    border: 0;
+  }
+  .kerp-items-table td:last-child {
+    padding-bottom: 0;
+  }
+
+  .kerp-items-table td[data-label]:not([data-label=''])::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 5px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .kerp-items-table .input {
+    width: 100%;
+    /* 16px stops iOS/Android zooming the page when the field takes focus. */
+    font-size: 16px;
+  }
+
+  /* Remove sits right, where a trailing action belongs on a card. */
+  .kerp-items-table__actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+
+/* A destructive icon in the shared header. */
+.kerp-hdr-btn--danger {
+  color: var(--danger, #dc2626);
+}
+
+/* ==========================================================================
+   On-screen keyboard (Android WebView + mobile browsers)
+   Driven by `data-keyboard="open"` on <html>, set by utils/keyboardInset.js.
+   Only the shrunken-viewport case is styled; nothing here applies otherwise.
+   ========================================================================== */
+@media (max-width: 900px) {
+  /* The fixed bar would sit on top of the keyboard and steal a row of an
+     already-halved viewport. Hidden while typing; back the moment the keyboard
+     closes. */
+  :root[data-keyboard='open'] .kerp-bottomnav {
+    display: none;
+  }
+
+  /* That padding exists solely to clear the bottom bar, which is now hidden. */
+  :root[data-keyboard='open'] .kerp-content {
+    padding-bottom: 16px;
+  }
+
+  /* A FAB anchored to the bottom would land in the middle of the keyboard. */
+  :root[data-keyboard='open'] .kerp-fab {
+    display: none;
+  }
+
+  /* Full-height overlays must measure against the VISIBLE viewport, not the
+     window, or their footer (Apply / Show results) ends up behind the keyboard. */
+  :root[data-keyboard='open'] .kerp-drawer,
+  :root[data-keyboard='open'] .kerp-annot {
+    max-height: calc(100vh - var(--kb-inset, 0px));
+  }
 }

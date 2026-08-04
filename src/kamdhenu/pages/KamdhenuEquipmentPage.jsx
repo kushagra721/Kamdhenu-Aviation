@@ -17,6 +17,7 @@ export default function KamdhenuEquipmentPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
 
@@ -49,6 +50,7 @@ export default function KamdhenuEquipmentPage() {
       const res = await kamdhenuApi.equipment.list({ page, q }, { signal: controller.signal });
       setRows(res.equipment || []);
       setTotalPages(res.pagination?.totalPages || 1);
+      setTotal(res.pagination?.total ?? 0);
     } catch (err) {
       // Superseded by a newer request — not an error the user caused.
       if (controller.signal.aborted || err?.name === 'AbortError') return;
@@ -129,6 +131,8 @@ export default function KamdhenuEquipmentPage() {
         setPage(1);
       }}
       searchPlaceholder="Search equipment…"
+      count={total}
+      countLabel="Equipment"
     >
       <KamdhenuDataTable
         columns={columns}

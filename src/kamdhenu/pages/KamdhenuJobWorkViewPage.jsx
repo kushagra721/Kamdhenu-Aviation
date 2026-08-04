@@ -3,8 +3,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
-import { ArrowLeftIcon } from '../../components/icons.jsx';
+import { ArrowLeftIcon, TrashIcon } from '../../components/icons.jsx';
 import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
+import KamdhenuMiniList from '../components/KamdhenuMiniList.jsx';
+import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
+import KamdhenuPageActions from '../components/KamdhenuPageActions.jsx';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png'];
 
@@ -30,6 +33,24 @@ export default function KamdhenuJobWorkViewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [uploadingUnitId, setUploadingUnitId] = useState(null);
+  // Delete moved here from the list: on a phone the list rows are tap targets
+  // that open this page, and a destructive icon inside a scrolling list of them
+  // is asking for accidents.
+  const [deleting, setDeleting] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const confirmDelete = async () => {
+    setDeleteBusy(true);
+    try {
+      await kamdhenuApi.jobWorks.remove(id);
+      toast.success('Job work entry deleted');
+      navigate('/kamdhenu/job-works');
+    } catch (err) {
+      toast.error(err.message || 'Could not delete the job work entry');
+      setDeleteBusy(false);
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +137,13 @@ export default function KamdhenuJobWorkViewPage() {
             {jw.siteName || '—'} · Work Order {jw.poNumber || '—'} · {jw.equipmentName || '—'}
           </p>
         </div>
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm kerp-danger-btn hide-on-mobile"
+          onClick={() => setDeleting(true)}
+        >
+          <TrashIcon size={15} /> Delete
+        </button>
       </div>
 
       <div className="panel">
@@ -188,48 +216,56 @@ export default function KamdhenuJobWorkViewPage() {
         <div className="panel__head">
           <h2 className="panel__title">Units</h2>
         </div>
-        <div className="table-wrap kerp-mini-table">
-          <table className="task-table">
-            <thead>
-              <tr>
-                <th>Serial No</th>
-                <th>Before Picture</th>
-                <th>After Picture</th>
-                <th>Status</th>
-                <th>Done Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {units.length === 0 ? (
-                <tr className="kerp-table__row--static">
-                  <td colSpan={5} className="muted">
-                    No units recorded on this job work.
-                  </td>
-                </tr>
-              ) : (
-                units.map((u) => (
-                  <tr key={u.id} className="kerp-table__row--static">
-                    <td className="task-table__name">{u.serialNumber}</td>
-                    <td>
-                      <KamdhenuThumb url={u.beforeImageUrl} alt={`Before ${u.serialNumber}`} />
-                    </td>
-                    <td>
-                      <KamdhenuThumb url={u.afterImageUrl} alt={`After ${u.serialNumber}`} />
-                    </td>
-                    <td>
-                      <span className={`tag ${u.status === 'DONE' ? 'tag--success' : 'kerp-tag--warn'}`}>
-                        {u.status === 'DONE' ? 'Done' : 'Pending'}
-                      </span>
-                    </td>
-                    <td>{u.doneDate ? fmtDate(u.doneDate) : '—'}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <KamdhenuMiniList
+          columns={[
+            { key: 'serialNumber', label: 'Serial No', strong: true },
+            {
+              key: 'beforeImageUrl',
+              label: 'Before Picture',
+              render: (u) => <KamdhenuThumb url={u.beforeImageUrl} alt={`Before ${u.serialNumber}`} />,
+            },
+            {
+              key: 'afterImageUrl',
+              label: 'After Picture',
+              render: (u) => <KamdhenuThumb url={u.afterImageUrl} alt={`After ${u.serialNumber}`} />,
+            },
+            {
+              key: 'status',
+              label: 'Status',
+              render: (u) => (
+                <span className={`tag ${u.status === 'DONE' ? 'tag--success' : 'kerp-tag--warn'}`}>
+                  {u.status === 'DONE' ? 'Done' : 'Pending'}
+                </span>
+              ),
+            },
+            { key: 'doneDate', label: 'Done Date', render: (u) => (u.doneDate ? fmtDate(u.doneDate) : '—') },
+          ]}
+          rows={units}
+          emptyText="No units recorded on this job work."
+        />
       </div>
 
+      <KamdhenuPageActions>
+        <button
+          type="button"
+          className="kerp-hdr-btn kerp-hdr-btn--danger"
+          onClick={() => setDeleting(true)}
+          aria-label="Delete job work"
+        >
+          <TrashIcon size={18} />
+        </button>
+      </KamdhenuPageActions>
+
+      <KamdhenuConfirmDialog
+        open={deleting}
+        title="Delete job work entry"
+        message={`Delete ${jw.jwNumber}? This cannot be undone.`}
+        confirmLabel="Delete"
+        danger
+        busy={deleteBusy}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleting(false)}
+      />
     </div>
   );
 }

@@ -228,7 +228,7 @@ export default function KamdhenuMaterialOutFormPage() {
                   const over = it.materialId && Number(it.quantity) > 0 && Number(it.quantity) > available;
                   return (
                     <tr key={i} className="kerp-table__row--static">
-                      <td>
+                      <td data-label="Material">
                         <select
                           className="input"
                           value={it.materialId}
@@ -248,7 +248,7 @@ export default function KamdhenuMaterialOutFormPage() {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Quantity Issued">
                         <input
                           className="input"
                           type="number"
@@ -263,7 +263,7 @@ export default function KamdhenuMaterialOutFormPage() {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="" className="kerp-items-table__actions">
                         <button
                           type="button"
                           className="icon-btn icon-btn--danger"

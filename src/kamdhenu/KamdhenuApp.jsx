@@ -27,6 +27,7 @@ const KamdhenuMaterialOutFormPage = lazy(() => import('./pages/KamdhenuMaterialO
 const KamdhenuJobWorkViewPage = lazy(() => import('./pages/KamdhenuJobWorkViewPage.jsx'));
 const KamdhenuEquipmentProgressPage = lazy(() => import('./pages/KamdhenuEquipmentProgressPage.jsx'));
 const KamdhenuMarkDonePage = lazy(() => import('./pages/KamdhenuMarkDonePage.jsx'));
+const KamdhenuVoucherViewPage = lazy(() => import('./pages/KamdhenuVoucherViewPage.jsx'));
 const KamdhenuStockPage = lazy(() => import('./pages/KamdhenuStockPage.jsx'));
 const KamdhenuReportsPage = lazy(() => import('./pages/KamdhenuReportsPage.jsx'));
 const KamdhenuSettingsPage = lazy(() => import('./pages/KamdhenuSettingsPage.jsx'));
@@ -102,11 +103,13 @@ export default function KamdhenuApp({ nativeEntryPath }) {
         {/* Material IN — ADMIN + SUPERVISOR */}
         <Route path="material-in" element={adminOrSupervisor(<KamdhenuMaterialInListPage />)} />
         <Route path="material-in/new" element={adminOrSupervisor(<KamdhenuMaterialInFormPage />)} />
+        <Route path="material-in/:id" element={adminOrSupervisor(<KamdhenuVoucherViewPage kind="IN" />)} />
         <Route path="material-in/:id/edit" element={adminOrSupervisor(<KamdhenuMaterialInFormPage />)} />
 
         {/* Material OUT — ADMIN + SUPERVISOR */}
         <Route path="material-out" element={adminOrSupervisor(<KamdhenuMaterialOutListPage />)} />
         <Route path="material-out/new" element={adminOrSupervisor(<KamdhenuMaterialOutFormPage />)} />
+        <Route path="material-out/:id" element={adminOrSupervisor(<KamdhenuVoucherViewPage kind="OUT" />)} />
         <Route path="material-out/:id/edit" element={adminOrSupervisor(<KamdhenuMaterialOutFormPage />)} />
 
         <Route path="stock" element={<KamdhenuStockPage />} />

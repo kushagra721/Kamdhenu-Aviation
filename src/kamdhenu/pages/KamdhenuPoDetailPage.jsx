@@ -3,13 +3,31 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import KamdhenuProgress from '../components/KamdhenuProgress.jsx';
+import KamdhenuMiniList from '../components/KamdhenuMiniList.jsx';
+import KamdhenuPageActions from '../components/KamdhenuPageActions.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
 import { printSection } from '../components/kamdhenuExport.js';
-import { ArrowLeftIcon, EditIcon, TrashIcon } from '../../components/icons.jsx';
+import { ArrowLeftIcon, EditIcon, TrashIcon, DownloadIcon } from '../../components/icons.jsx';
 
 const esc = (s) =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * The Work Order Details lines. Progress = quantity put into production via job
+ * work; Done = the subset actually completed; Pending is WO − Done, so work
+ * that is started but unfinished still reads as pending.
+ */
+const PO_ITEM_COLUMNS = [
+  { key: 'equipmentName', label: 'Equipment', strong: true },
+  { key: 'quantity', label: 'WO Qty', render: (it) => fmtQty(it.quantity) },
+  { key: 'startedQty', label: 'Progress Qty', render: (it) => fmtQty(it.startedQty) },
+  { key: 'startedPercent', label: 'Progress %', render: (it) => `${it.startedPercent}%` },
+  { key: 'doneQty', label: 'Done Qty', render: (it) => fmtQty(it.doneQty) },
+  { key: 'donePercent', label: 'Done %', render: (it) => <KamdhenuProgress percent={it.donePercent} /> },
+  { key: 'pendingQty', label: 'Pending Qty', render: (it) => fmtQty(it.pendingQty) },
+  { key: 'pendingPercent', label: 'Pending %', render: (it) => `${it.pendingPercent}%` },
+];
 
 export default function KamdhenuPoDetailPage() {
   const { id } = useParams();
@@ -153,7 +171,7 @@ export default function KamdhenuPoDetailPage() {
             {po.deliveryDate ? ` · Delivery ${fmtDate(po.deliveryDate)}` : ''}
           </p>
         </div>
-        <div className="kerp-head-actions">
+        <div className="kerp-head-actions hide-on-mobile">
           <button
             type="button"
             className="btn btn--ghost btn--sm"
@@ -181,53 +199,23 @@ export default function KamdhenuPoDetailPage() {
           <h2 className="panel__title">Work Order Details</h2>
           <KamdhenuProgress percent={po.donePercent} />
         </div>
-        <div className="table-wrap kerp-mini-table">
-          <table className="task-table">
-            <thead>
-              <tr>
-                <th>Equipment</th>
-                <th>WO Qty</th>
-                <th>Progress Qty</th>
-                <th>Progress %</th>
-                <th>Done Qty</th>
-                <th>Done %</th>
-                <th>Pending Qty</th>
-                <th>Pending %</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(po.items || []).map((it) => (
-                <tr key={it.id} className="kerp-table__row--static">
-                  <td className="task-table__name">{it.equipmentName}</td>
-                  <td>{fmtQty(it.quantity)}</td>
-                  {/* Progress = put into production via job work; Done = the
-                      subset actually completed. Pending is WO − Done, so work
-                      that is started but unfinished still reads as pending. */}
-                  <td>{fmtQty(it.startedQty)}</td>
-                  <td>{it.startedPercent}%</td>
-                  <td>{fmtQty(it.doneQty)}</td>
-                  <td>
-                    <KamdhenuProgress percent={it.donePercent} />
-                  </td>
-                  <td>{fmtQty(it.pendingQty)}</td>
-                  <td>{it.pendingPercent}%</td>
-                </tr>
-              ))}
-              <tr className="kerp-table__row--static kerp-rollup-row">
-                <td className="task-table__name">Total</td>
-                <td>{fmtQty(po.totalQty)}</td>
-                <td>{fmtQty(po.totalStartedQty)}</td>
-                <td>{po.progressPercent}%</td>
-                <td>{fmtQty(po.totalDoneQty)}</td>
-                <td>
-                  <KamdhenuProgress percent={po.donePercent} />
-                </td>
-                <td>{fmtQty(po.totalPendingQty)}</td>
-                <td>{po.totalQty > 0 ? Math.round((po.totalPendingQty / po.totalQty) * 1000) / 10 : 0}%</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <KamdhenuMiniList
+          columns={PO_ITEM_COLUMNS}
+          rows={po.items || []}
+          rowKey={(it) => it.id}
+          footer={{
+            equipmentName: 'Total',
+            quantity: po.totalQty,
+            startedQty: po.totalStartedQty,
+            startedPercent: po.progressPercent,
+            doneQty: po.totalDoneQty,
+            donePercent: po.donePercent,
+            pendingQty: po.totalPendingQty,
+            pendingPercent:
+              po.totalQty > 0 ? Math.round((po.totalPendingQty / po.totalQty) * 1000) / 10 : 0,
+          }}
+          emptyText="No equipment lines on this work order."
+        />
       </div>
 
       {/* Material Stock for this work order — IN, OUT and the balance, straight
@@ -240,30 +228,17 @@ export default function KamdhenuPoDetailPage() {
         {(po.materialStock || []).length === 0 ? (
           <div className="panel__empty">No material movement recorded against this work order yet.</div>
         ) : (
-          <div className="table-wrap kerp-mini-table">
-            <table className="task-table">
-              <thead>
-                <tr>
-                  <th>Material</th>
-                  <th>Code</th>
-                  <th>IN Qty</th>
-                  <th>OUT Qty</th>
-                  <th>Stock Quantity</th>
-                </tr>
-              </thead>
-              <tbody>
-                {po.materialStock.map((m) => (
-                  <tr key={m.materialId} className="kerp-table__row--static">
-                    <td className="task-table__name">{m.materialName}</td>
-                    <td>{m.materialCode || '—'}</td>
-                    <td>{fmtQty(m.inQty)}</td>
-                    <td>{fmtQty(m.outQty)}</td>
-                    <td>{fmtQty(m.currentQty)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <KamdhenuMiniList
+            columns={[
+              { key: 'materialName', label: 'Material', strong: true },
+              { key: 'materialCode', label: 'Code', render: (m) => m.materialCode || '—' },
+              { key: 'inQty', label: 'IN Qty', render: (m) => fmtQty(m.inQty) },
+              { key: 'outQty', label: 'OUT Qty', render: (m) => fmtQty(m.outQty) },
+              { key: 'currentQty', label: 'Stock Quantity', render: (m) => fmtQty(m.currentQty) },
+            ]}
+            rows={po.materialStock}
+            rowKey={(m) => m.materialId}
+          />
         )}
       </div>
 
@@ -274,26 +249,14 @@ export default function KamdhenuPoDetailPage() {
         {materialIns.length === 0 ? (
           <div className="panel__empty">No material IN vouchers yet.</div>
         ) : (
-          <div className="table-wrap kerp-mini-table">
-            <table className="task-table">
-              <thead>
-                <tr>
-                  <th>Voucher</th>
-                  <th>Date</th>
-                  <th>Items</th>
-                </tr>
-              </thead>
-              <tbody>
-                {materialIns.map((mi) => (
-                  <tr key={mi.id} className="kerp-table__row--static">
-                    <td className="task-table__name">{mi.voucherNumber}</td>
-                    <td>{fmtDate(mi.inDate)}</td>
-                    <td>{(mi.items || []).length}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <KamdhenuMiniList
+            columns={[
+              { key: 'voucherNumber', label: 'Voucher', strong: true },
+              { key: 'inDate', label: 'Date', render: (mi) => fmtDate(mi.inDate) },
+              { key: 'items', label: 'Items', render: (mi) => (mi.items || []).length },
+            ]}
+            rows={materialIns}
+          />
         )}
       </div>
 
@@ -304,40 +267,60 @@ export default function KamdhenuPoDetailPage() {
         {jobWorks.length === 0 ? (
           <div className="panel__empty">No job work entries yet.</div>
         ) : (
-          <div className="table-wrap kerp-mini-table">
-            <table className="task-table">
-              <thead>
-                <tr>
-                  <th>JW No</th>
-                  <th>Date</th>
-                  <th>Equipment</th>
-                  <th>Start Qty</th>
-                  <th>Done Qty</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobWorks.map((jw) => (
-                  <tr key={jw.id} className="kerp-table__row--static">
-                    <td className="task-table__name">{jw.jwNumber}</td>
-                    <td>{fmtDate(jw.workDate)}</td>
-                    <td>{jw.equipmentName}</td>
-                    <td>{fmtQty(jw.startQty)}</td>
-                    <td>{fmtQty(jw.doneQty)}</td>
-                    <td>
-                      {jw.status === 'DONE' ? (
-                        <span className="tag tag--success">Done</span>
-                      ) : (
-                        <span className="tag kerp-tag--warn">In Progress</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <KamdhenuMiniList
+            columns={[
+              { key: 'jwNumber', label: 'JW No', strong: true },
+              { key: 'workDate', label: 'Date', render: (jw) => fmtDate(jw.workDate) },
+              { key: 'equipmentName', label: 'Equipment' },
+              { key: 'startQty', label: 'Start Qty', render: (jw) => fmtQty(jw.startQty) },
+              { key: 'doneQty', label: 'Done Qty', render: (jw) => fmtQty(jw.doneQty) },
+              {
+                key: 'status',
+                label: 'Status',
+                render: (jw) =>
+                  jw.status === 'DONE' ? (
+                    <span className="tag tag--success">Done</span>
+                  ) : (
+                    <span className="tag kerp-tag--warn">In Progress</span>
+                  ),
+              },
+            ]}
+            rows={jobWorks}
+          />
         )}
       </div>
+
+      {/* The same three actions as icons in the mobile header. Print keeps its
+          own icon rather than a label — there is no room for text at 360px. */}
+      <KamdhenuPageActions>
+        <button
+          type="button"
+          className="kerp-hdr-btn"
+          disabled={!!busy}
+          onClick={() => navigate(`/kamdhenu/purchase-orders/${id}/edit`)}
+          aria-label="Edit work order"
+        >
+          <EditIcon size={18} />
+        </button>
+        <button
+          type="button"
+          className="kerp-hdr-btn"
+          disabled={!!busy}
+          onClick={doPrint}
+          aria-label="Print or save as PDF"
+        >
+          <DownloadIcon size={18} />
+        </button>
+        <button
+          type="button"
+          className="kerp-hdr-btn kerp-hdr-btn--danger"
+          disabled={!!busy}
+          onClick={() => setConfirmDelete(true)}
+          aria-label="Delete work order"
+        >
+          <TrashIcon size={18} />
+        </button>
+      </KamdhenuPageActions>
 
       <KamdhenuConfirmDialog
         open={confirmDelete}

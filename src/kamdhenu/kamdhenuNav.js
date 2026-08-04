@@ -50,6 +50,10 @@ export const NAV = [
     type: 'group',
     key: 'material',
     label: 'Material Management',
+    // The More page shows this group as its own section; `moreLabel` lets that
+    // heading differ from the desktop sidebar's without splitting the nav into
+    // two definitions.
+    moreLabel: 'Material Master',
     Icon: DatabaseIcon,
     roles: ALL,
     children: [

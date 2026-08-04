@@ -12,18 +12,28 @@ import { useKerpIsMobile } from './KamdhenuDataTable.jsx';
  * though (`{ key, label, render? }`), so moving a list between the two is a
  * rename.
  */
-export default function KamdhenuMiniList({ columns, rows, rowKey, emptyText = 'Nothing to show.' }) {
+export default function KamdhenuMiniList({
+  columns,
+  rows,
+  rowKey,
+  /** Optional rollup ("Total") row. Same shape as a data row; rendered as a
+   *  highlighted last table row on desktop and as its own emphasised card on
+   *  mobile, where a table footer has nowhere to live. */
+  footer,
+  emptyText = 'Nothing to show.',
+}) {
   const isMobile = useKerpIsMobile();
 
-  if (!rows || rows.length === 0) return <div className="panel__empty">{emptyText}</div>;
+  if ((!rows || rows.length === 0) && !footer) return <div className="panel__empty">{emptyText}</div>;
 
+  const list = rows || [];
   const cell = (c, row) => (c.render ? c.render(row) : row[c.key] ?? '—');
   const keyFor = (row, i) => (rowKey ? rowKey(row, i) : row.id ?? i);
 
   if (isMobile) {
     return (
       <div className="kerp-minicards">
-        {rows.map((row, i) => (
+        {list.map((row, i) => (
           <div className="kerp-minicard" key={keyFor(row, i)}>
             {columns.map((c) => (
               <div className="kerp-minicard__row" key={c.key}>
@@ -33,6 +43,16 @@ export default function KamdhenuMiniList({ columns, rows, rowKey, emptyText = 'N
             ))}
           </div>
         ))}
+        {footer && (
+          <div className="kerp-minicard kerp-minicard--total">
+            {columns.map((c) => (
+              <div className="kerp-minicard__row" key={c.key}>
+                <span className="kerp-minicard__label">{c.label}</span>
+                <span className="kerp-minicard__value">{cell(c, footer)}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -48,7 +68,7 @@ export default function KamdhenuMiniList({ columns, rows, rowKey, emptyText = 'N
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
+          {list.map((row, i) => (
             <tr key={keyFor(row, i)} className="kerp-table__row--static">
               {columns.map((c) => (
                 <td key={c.key} className={c.strong ? 'task-table__name' : undefined}>
@@ -57,6 +77,15 @@ export default function KamdhenuMiniList({ columns, rows, rowKey, emptyText = 'N
               ))}
             </tr>
           ))}
+          {footer && (
+            <tr className="kerp-table__row--static kerp-rollup-row">
+              {columns.map((c) => (
+                <td key={c.key} className={c.strong ? 'task-table__name' : undefined}>
+                  {cell(c, footer)}
+                </td>
+              ))}
+            </tr>
+          )}
         </tbody>
       </table>
     </div>

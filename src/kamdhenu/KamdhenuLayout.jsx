@@ -18,6 +18,16 @@ import {
   LogoutIcon,
 } from '../components/icons.jsx';
 
+/** The bottom bar's four destinations. Every other route is an "inner" page
+ *  and gets a back button in the mobile header instead of the identity chip —
+ *  a detail or form screen needs a way out that isn't the browser gesture. */
+const ROOT_PATHS = [
+  '/kamdhenu/dashboard',
+  '/kamdhenu/job-works',
+  '/kamdhenu/equipment-progress',
+  '/kamdhenu/more',
+];
+
 const SIDEBAR_KEY = 'kamdhenu_sidebar'; // '1' = collapsed
 const THEME_KEY = 'kamdhenu_theme'; // 'dark' | 'light'
 
@@ -47,6 +57,17 @@ const crumbsFromPath = (pathname) => {
   return segments.map((seg) => CRUMB_LABELS[seg] || 'Details');
 };
 
+/** Labels that describe what you're doing rather than where you are — on those
+ *  the section name is the more useful header title ("Work Orders", not "New"). */
+const GENERIC_CRUMBS = new Set(['Details', 'New', 'Edit']);
+
+/** The name shown beside the mobile back button. */
+const titleFromCrumbs = (crumbs) => {
+  if (!crumbs.length) return '';
+  const last = crumbs[crumbs.length - 1];
+  return GENERIC_CRUMBS.has(last) ? crumbs[0] : last;
+};
+
 export default function KamdhenuLayout() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -61,6 +82,10 @@ export default function KamdhenuLayout() {
 
   const items = navForRole(role);
   const crumbs = crumbsFromPath(location.pathname);
+  // Exact match: `/kamdhenu/job-works` is a root tab, `/kamdhenu/job-works/123`
+  // is an inner page.
+  const isRootPath = ROOT_PATHS.includes(location.pathname);
+  const pageTitle = titleFromCrumbs(crumbs);
 
   // Auto-expand whichever group owns the current route; close the mobile
   // drawer on every navigation.
@@ -207,18 +232,38 @@ export default function KamdhenuLayout() {
               <ListIcon size={20} />
             </button>
 
+            {/* Inner pages get a back button where the identity chip sits on
+                the four root tabs — the two never both apply, so they share the
+                slot rather than competing for width at 360px. */}
+            {!isRootPath && (
+              <button
+                type="button"
+                className="kerp-hdr-btn kerp-topbar__back show-on-mobile"
+                onClick={() => navigate(-1)}
+                aria-label="Go back"
+              >
+                <ArrowLeftIcon size={20} />
+              </button>
+            )}
+
+            {/* The page name, which the root tabs get from the bottom bar but an
+                inner page has no other way to state. */}
+            {!isRootPath && <span className="kerp-topbar__title show-on-mobile">{pageTitle}</span>}
+
             {/* Mobile identity block — replaces the page title, which the
                 bottom nav already communicates. Desktop keeps breadcrumbs and
                 its own right-hand user chip, both untouched. */}
-            <div className="kerp-topbar__me show-on-mobile">
-              <span className="org-badge sm">{(admin?.name || admin?.email || '?')[0].toUpperCase()}</span>
-              <span className="kerp-topbar__me-text">
-                <strong>{admin?.name || admin?.email}</strong>
-                <span className={`role-pill ${role === 'ADMIN' ? 'role-pill--admin' : 'role-pill--member'}`}>
-                  {role}
+            {isRootPath && (
+              <div className="kerp-topbar__me show-on-mobile">
+                <span className="org-badge sm">{(admin?.name || admin?.email || '?')[0].toUpperCase()}</span>
+                <span className="kerp-topbar__me-text">
+                  <strong>{admin?.name || admin?.email}</strong>
+                  <span className={`role-pill ${role === 'ADMIN' ? 'role-pill--admin' : 'role-pill--member'}`}>
+                    {role}
+                  </span>
                 </span>
-              </span>
-            </div>
+              </div>
+            )}
 
             <nav className="kerp-crumbs hide-on-mobile" aria-label="Breadcrumb">
               {crumbs.map((label, i) => (

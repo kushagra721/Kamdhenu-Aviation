@@ -14,7 +14,7 @@ export default function KamdhenuThumb({ url, alt = 'Picture', onRemove }) {
   return (
     <span className="kerp-thumb">
       <a href={url} target="_blank" rel="noopener noreferrer" title="Open full size">
-        <img className="kerp-thumb__img" src={url} alt={alt} loading="lazy" />
+        <img className="kerp-thumb__img" src={url} alt={alt} loading="lazy" decoding="async" />
       </a>
       {onRemove && (
         <button type="button" className="kerp-thumb__remove" onClick={onRemove} aria-label="Remove picture">

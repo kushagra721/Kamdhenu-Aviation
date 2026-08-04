@@ -7,6 +7,7 @@ import { fmtDate } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, CheckIcon } from '../../components/icons.jsx';
 import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
+import KamdhenuMiniList from '../components/KamdhenuMiniList.jsx';
 
 
 /**
@@ -156,38 +157,30 @@ export default function KamdhenuMarkDonePage() {
           ) : jobWorks.length === 0 ? (
             <div className="panel__empty">No pending job works — everything is already done.</div>
           ) : (
-            <div className="table-wrap kerp-mini-table">
-              <table className="task-table">
-                <thead>
-                  <tr>
-                    <th>Job Work No.</th>
-                    <th>Date</th>
-                    <th>Site</th>
-                    <th>Equipment</th>
-                    <th>Pending</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {jobWorks.map((jw) => (
-                    <tr key={jw.id} className="row-clickable" onClick={() => openJobWork(jw.id)}>
-                      <td className="task-table__name">{jw.jwNumber}</td>
-                      <td>{fmtDate(jw.workDate)}</td>
-                      <td>{jw.siteName || '—'}</td>
-                      <td>{jw.equipmentName || '—'}</td>
-                      <td>
-                        <span className="tag kerp-tag--warn">{jw.pendingQty}</span>
-                      </td>
-                      <td className="table-actions">
-                        <button type="button" className="btn btn--sm">
-                          Select
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <KamdhenuMiniList
+              columns={[
+                { key: 'jwNumber', label: 'Job Work No.', strong: true },
+                { key: 'workDate', label: 'Date', render: (jw) => fmtDate(jw.workDate) },
+                { key: 'siteName', label: 'Site', render: (jw) => jw.siteName || '—' },
+                { key: 'equipmentName', label: 'Equipment', render: (jw) => jw.equipmentName || '—' },
+                {
+                  key: 'pendingQty',
+                  label: 'Pending',
+                  render: (jw) => <span className="tag kerp-tag--warn">{jw.pendingQty}</span>,
+                },
+                {
+                  key: 'select',
+                  label: '',
+                  render: (jw) => (
+                    <button type="button" className="btn btn--sm" onClick={() => openJobWork(jw.id)}>
+                      Select
+                    </button>
+                  ),
+                },
+              ]}
+              rows={jobWorks}
+              emptyText="No pending job works — everything is already done."
+            />
           )}
         </div>
       )}

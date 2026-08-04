@@ -23,6 +23,10 @@ const IN_BOTTOM_BAR = new Set([
   '/kamdhenu/equipment-progress',
 ]);
 
+/** Routes that already have a dedicated row further down the page. Settings was
+ *  appearing twice — once from the nav list, once under Account. */
+const OWNED_BY_ANOTHER_SECTION = new Set(['/kamdhenu/settings']);
+
 function MoreRow({ Icon, label, hint, onClick, danger }) {
   return (
     <button type="button" className={`kerp-more__row ${danger ? 'kerp-more__row--danger' : ''}`} onClick={onClick}>
@@ -51,16 +55,21 @@ export default function KamdhenuMorePage() {
 
   const name = admin?.name || admin?.email || 'Account';
 
-  // Flatten the sidebar's sections/groups into plain rows — a phone list has
-  // no room for a second level of nesting.
+  // A nav *group* keeps its own section here rather than being flattened into
+  // the Workspace list — four material entries in one undifferentiated run of
+  // ten rows read as noise. Plain links stay under "Workspace".
   const links = [];
+  const groups = [];
   navForRole(role).forEach((item) => {
     if (item.type === 'link') {
-      if (!IN_BOTTOM_BAR.has(item.to)) links.push({ to: item.to, label: item.label, Icon: item.Icon });
+      if (!IN_BOTTOM_BAR.has(item.to) && !OWNED_BY_ANOTHER_SECTION.has(item.to)) {
+        links.push({ to: item.to, label: item.label, Icon: item.Icon });
+      }
     } else if (item.type === 'group') {
-      item.children.forEach((c) => {
-        if (!IN_BOTTOM_BAR.has(c.to)) links.push({ to: c.to, label: c.label, Icon: item.Icon });
-      });
+      const children = item.children.filter(
+        (c) => !IN_BOTTOM_BAR.has(c.to) && !OWNED_BY_ANOTHER_SECTION.has(c.to)
+      );
+      if (children.length) groups.push({ label: item.moreLabel || item.label, Icon: item.Icon, children });
     }
   });
 
@@ -71,7 +80,7 @@ export default function KamdhenuMorePage() {
 
   return (
     <div className="page kerp-more">
-      <button type="button" className="panel kerp-more__profile" onClick={() => navigate('/kamdhenu/more/profile')}>
+      {/* <button type="button" className="panel kerp-more__profile" onClick={() => navigate('/kamdhenu/more/profile')}>
         <span className="kerp-more__avatar">{name[0].toUpperCase()}</span>
         <span className="kerp-more__who">
           <strong>{name}</strong>
@@ -80,16 +89,25 @@ export default function KamdhenuMorePage() {
           </span>
         </span>
         <ChevronRightIcon size={18} />
-      </button>
+      </button> */}
 
       {links.length > 0 && (
         <section className="panel kerp-more__group">
-          <h2 className="kerp-more__title">Workspace</h2>
+          {/* <h2 className="kerp-more__title">Workspace</h2> */}
           {links.map((l) => (
             <MoreRow key={l.to} Icon={l.Icon || ListIcon} label={l.label} onClick={() => navigate(l.to)} />
           ))}
         </section>
       )}
+
+      {groups.map((g) => (
+        <section className="panel kerp-more__group" key={g.label}>
+          <h2 className="kerp-more__title">{g.label}</h2>
+          {g.children.map((c) => (
+            <MoreRow key={c.to} Icon={g.Icon || ListIcon} label={c.label} onClick={() => navigate(c.to)} />
+          ))}
+        </section>
+      ))}
 
       <section className="panel kerp-more__group">
         <h2 className="kerp-more__title">Account</h2>

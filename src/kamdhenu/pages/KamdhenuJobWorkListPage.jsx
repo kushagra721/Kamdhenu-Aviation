@@ -23,6 +23,7 @@ export default function KamdhenuJobWorkListPage() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
 
@@ -91,6 +92,7 @@ export default function KamdhenuJobWorkListPage() {
       const res = await kamdhenuApi.jobWorks.list({ page, q, siteId, poId, status, from, to }, { signal: controller.signal });
       setRows(res.jobWorks || []);
       setTotalPages(res.pagination?.totalPages || 1);
+      setTotal(res.pagination?.total ?? 0);
     } catch (err) {
       // Superseded by a newer request — not an error the user caused.
       if (controller.signal.aborted || err?.name === 'AbortError') return;
@@ -229,6 +231,8 @@ export default function KamdhenuJobWorkListPage() {
         setPage(1);
       }}
       searchPlaceholder="Search JW number…"
+      count={total}
+      countLabel="Job Works"
       filters={filters}
       filterCount={activeFilterCount}
       onClearFilters={clearFilters}
@@ -244,6 +248,14 @@ export default function KamdhenuJobWorkListPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search JW number…"
         emptyText="No job work entries yet."
+        // A phone card showing all 12 columns is a wall of text. These are the
+        // ones that identify an entry; everything else is on the detail page,
+        // which the card now opens on tap — so the View button is redundant and
+        // Delete moves there too (a destructive action next to a tap target on
+        // a scrolling list is asking for accidents).
+        mobileColumns={['jwNumber', 'workDate', 'siteName', 'equipmentName', 'status']}
+        hideActionsOnMobile
+        onRowClick={(row) => navigate(`/kamdhenu/job-works/${row.id}`)}
         actions={(row) => (
           <>
             <button

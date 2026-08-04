@@ -140,6 +140,8 @@ export default function KamdhenuStockPage() {
       search={search}
       onSearchChange={setSearch}
       searchPlaceholder="Material name or code…"
+      count={loading ? null : rows.length}
+      countLabel="Materials"
       filters={filters}
       filterCount={[siteId, poId, outOnly].filter(Boolean).length}
       onClearFilters={() => {
