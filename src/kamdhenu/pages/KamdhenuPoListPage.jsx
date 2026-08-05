@@ -6,6 +6,19 @@ import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 
+const EXPORT_COLUMNS = [
+  { key: 'poNumber', label: 'WO No' },
+  { key: 'siteName', label: 'Site' },
+  { key: 'poDate', label: 'Start Dt', value: (r) => fmtDate(r.poDate) },
+  { key: 'deliveryDate', label: 'Delivery Dt', value: (r) => fmtDate(r.deliveryDate) },
+  { key: 'totalDays', label: 'Total Days', value: (r) => r.totalDays ?? '' },
+  { key: 'daysWorked', label: 'Days Worked', value: (r) => r.daysWorked ?? '' },
+  { key: 'remainingDays', label: 'Remaining Days', value: (r) => r.remainingDays ?? '' },
+  { key: 'donePercent', label: 'Complete %', value: (r) => `${r.donePercent}%` },
+  { key: 'scheduleStatus', label: 'Status' },
+  { key: 'completedDate', label: 'Complete Dt', value: (r) => (r.completedDate ? fmtDate(r.completedDate) : '') },
+];
+
 export default function KamdhenuPoListPage() {
   const navigate = useNavigate();
   const toast = useKamdhenuToast();
@@ -134,6 +147,12 @@ export default function KamdhenuPoListPage() {
       count={total}
       countLabel="Work Orders"
       filters={filters}
+      exportConfig={{
+        filename: 'work-orders',
+        title: 'Work Orders',
+        columns: EXPORT_COLUMNS,
+        fetchRows: async () => (await kamdhenuApi.purchaseOrders.listAll({ q, siteId })).purchaseOrders || [],
+      }}
       filterCount={siteId ? 1 : 0}
       onClearFilters={() => {
         setSiteId('');

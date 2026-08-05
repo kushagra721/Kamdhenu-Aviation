@@ -8,6 +8,27 @@ import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
 import { EyeIcon, TrashIcon } from '../../components/icons.jsx';
 
+/** Export mirrors the on-screen table, flattened to text — no JSX, since these
+ *  same columns feed both the CSV and the print view. */
+const EXPORT_COLUMNS = [
+  { key: 'jwNumber', label: 'JW No' },
+  { key: 'workDate', label: 'Date', value: (r) => fmtDate(r.workDate) },
+  { key: 'siteName', label: 'Site' },
+  { key: 'poNumber', label: 'Work Order No' },
+  { key: 'equipmentName', label: 'Equipment' },
+  { key: 'startQty', label: 'Start Qty', value: (r) => fmtQty(r.startQty) },
+  { key: 'doneQty', label: 'Done Qty', value: (r) => fmtQty(r.doneQty) },
+  { key: 'pendingQty', label: 'Pending Qty', value: (r) => fmtQty(r.pendingQty) },
+  {
+    key: 'units',
+    label: 'Units',
+    value: (r) => `${fmtQty(r.unitsDone ?? r.doneQty)}/${fmtQty(r.unitsTotal ?? r.startQty)} done`,
+  },
+  { key: 'doneDate', label: 'Done Date', value: (r) => (r.doneDate ? fmtDate(r.doneDate) : '') },
+  { key: 'days', label: 'Days' },
+  { key: 'status', label: 'Status', value: (r) => (r.status === 'DONE' ? 'Done' : 'In Progress') },
+];
+
 const statusTag = (status) =>
   status === 'DONE' ? (
     <span className="tag tag--success">Done</span>
@@ -236,6 +257,15 @@ export default function KamdhenuJobWorkListPage() {
       filters={filters}
       filterCount={activeFilterCount}
       onClearFilters={clearFilters}
+      exportConfig={{
+        filename: 'job-works',
+        title: 'Job Work',
+        columns: EXPORT_COLUMNS,
+        // Re-fetches unpaginated with the same filters — `rows` holds only the
+        // current page, so exporting it would quietly produce a partial file.
+        fetchRows: async () =>
+          (await kamdhenuApi.jobWorks.listAll({ q, siteId, poId, status, from, to })).jobWorks || [],
+      }}
     >
       <KamdhenuDataTable
         columns={columns}

@@ -7,6 +7,15 @@ import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
 
+const EXPORT_COLUMNS = [
+  { key: 'name', label: 'Name' },
+  { key: 'mobile', label: 'Mobile', value: (r) => r.mobile || '' },
+  { key: 'role', label: 'Role' },
+  { key: 'siteName', label: 'Site', value: (r) => r.siteName || '' },
+  { key: 'email', label: 'Email', value: (r) => r.email || '' },
+  { key: 'status', label: 'Status', value: (r) => r.status || '' },
+];
+
 const ROLE_SUGGESTIONS = ['Supervisor', 'Painter', 'Mason', 'Helper', 'Carpenter', 'Electrician'];
 
 const EMPTY_FORM = {
@@ -28,6 +37,25 @@ export default function KamdhenuMembersPage() {
   const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
+
+  // Role is free text on a member (Supervisor, Painter, Mason…), so the options
+  // are the roles actually in use rather than a fixed list.
+  const [siteFilter, setSiteFilter] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [roles, setRoles] = useState([]);
+  const filterParams = {
+    siteId: siteFilter || undefined,
+    role: roleFilter || undefined,
+    status: statusFilter || undefined,
+  };
+  const activeFilterCount = [siteFilter, roleFilter, statusFilter].filter(Boolean).length;
+  const clearFilters = () => {
+    setSiteFilter('');
+    setRoleFilter('');
+    setStatusFilter('');
+    setPage(1);
+  };
 
   const [sites, setSites] = useState([]);
 
@@ -57,7 +85,7 @@ export default function KamdhenuMembersPage() {
     abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.members.list({ page, q }, { signal: controller.signal });
+      const res = await kamdhenuApi.members.list({ page, q, ...filterParams }, { signal: controller.signal });
       setRows(res.members || []);
       setTotalPages(res.pagination?.totalPages || 1);
       setTotal(res.pagination?.total ?? 0);
@@ -73,7 +101,7 @@ export default function KamdhenuMembersPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, q]);
+  }, [page, q, siteFilter, roleFilter, statusFilter]);
 
   useEffect(() => {
     (async () => {
@@ -150,6 +178,66 @@ export default function KamdhenuMembersPage() {
 
   const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  // Distinct roles for the filter dropdown, loaded once.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await kamdhenuApi.members.listAll();
+        if (cancelled) return;
+        setRoles([...new Set((res.members || []).map((m) => m.role).filter(Boolean))].sort());
+      } catch {
+        /* the dropdown just stays empty */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filters = (
+    <>
+      <div className="field">
+        <label className="field__label">Site</label>
+        <select
+          className="input"
+          value={siteFilter}
+          onChange={(e) => { setSiteFilter(e.target.value); setPage(1); }}
+        >
+          <option value="">All sites</option>
+          {sites.map((s) => (
+            <option key={s.id} value={s.id}>{s.siteName}</option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label className="field__label">Role</label>
+        <select
+          className="input"
+          value={roleFilter}
+          onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }}
+        >
+          <option value="">All roles</option>
+          {roles.map((r) => (
+            <option key={r} value={r}>{r}</option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label className="field__label">Status</label>
+        <select
+          className="input"
+          value={statusFilter}
+          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+        >
+          <option value="">All</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </select>
+      </div>
+    </>
+  );
+
   const columns = [
     { key: 'name', label: 'Name', render: (r) => <span className="task-table__name">{r.name}</span> },
     { key: 'mobile', label: 'Mobile', render: (r) => r.mobile || '—' },
@@ -170,6 +258,15 @@ export default function KamdhenuMembersPage() {
       searchPlaceholder="Search members…"
       count={total}
       countLabel="Members"
+      filters={filters}
+      filterCount={activeFilterCount}
+      onClearFilters={clearFilters}
+      exportConfig={{
+        filename: 'members',
+        title: 'Members',
+        columns: EXPORT_COLUMNS,
+        fetchRows: async () => (await kamdhenuApi.members.listAll({ q, ...filterParams })).members || [],
+      }}
     >
       <KamdhenuDataTable
         columns={columns}

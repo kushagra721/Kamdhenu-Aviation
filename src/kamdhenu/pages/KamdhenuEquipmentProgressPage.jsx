@@ -18,6 +18,18 @@ const STATUS_LABEL = { PENDING: 'Pending', IN_PROGRESS: 'In Progress', DONE: 'Do
 
 const STATUSES = ['', 'PENDING', 'IN_PROGRESS', 'DONE'];
 
+const EXPORT_COLUMNS = [
+  { key: 'startDate', label: 'Start Date', value: (r) => fmtDate(r.startDate) },
+  { key: 'workOrderNumber', label: 'Work Order No', value: (r) => r.workOrderNumber || '' },
+  { key: 'siteName', label: 'Site', value: (r) => r.siteName || '' },
+  { key: 'equipmentName', label: 'Equipment', value: (r) => r.equipmentName || '' },
+  { key: 'serialNumber', label: 'Serial Number' },
+  { key: 'doneDate', label: 'Done Date', value: (r) => (r.doneDate ? fmtDate(r.doneDate) : '') },
+  { key: 'daysWorked', label: 'Days Worked', value: (r) => r.daysWorked ?? '' },
+  { key: 'status', label: 'Status', value: (r) => STATUS_LABEL[r.status] || r.status },
+  { key: 'jobWorkNumber', label: 'Job Work No', value: (r) => r.jobWorkNumber || '' },
+];
+
 /**
  * Equipment Progress — one row per physical equipment unit, tracked by serial
  * number, with the job work and work order it belongs to.
@@ -206,6 +218,20 @@ export default function KamdhenuEquipmentProgressPage() {
       }}
       searchPlaceholder="Serial, job work or work order number…"
       filters={filters}
+      exportConfig={{
+        filename: 'equipment-progress',
+        title: 'Equipment Progress',
+        columns: EXPORT_COLUMNS,
+        fetchRows: async () =>
+          (
+            await kamdhenuApi.equipmentProgress({
+              all: 1,
+              siteId: siteId || undefined,
+              status: status || undefined,
+              q: q || undefined,
+            })
+          ).equipmentProgress || [],
+      }}
       filterCount={[siteId, status].filter(Boolean).length}
       onClearFilters={() => {
         if (!isStaff) setSiteId('');

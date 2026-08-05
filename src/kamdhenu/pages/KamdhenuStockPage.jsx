@@ -6,7 +6,6 @@ import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { useKerpIsMobile } from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
-import { exportCsv, printTable } from '../components/kamdhenuExport.js';
 
 const STOCK_TAG = {
   OK: 'tag--success',
@@ -151,26 +150,14 @@ export default function KamdhenuStockPage() {
         setPoId('');
         setOutOnly(false);
       }}
-      headExtra={
-        <div className="kerp-head-actions">
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            disabled={rows.length === 0}
-            onClick={() => exportCsv('material-stock', EXPORT_COLUMNS, rows)}
-          >
-            Export Excel
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            disabled={rows.length === 0}
-            onClick={() => printTable('Material Stock', EXPORT_COLUMNS, rows)}
-          >
-            Export PDF
-          </button>
-        </div>
-      }
+      exportConfig={{
+        filename: 'material-stock',
+        title: 'Material Stock',
+        columns: EXPORT_COLUMNS,
+        // Stock is unpaginated, so the loaded rows already are the full set.
+        rows,
+        disabled: loading,
+      }}
       afterFilters={
         !loading && outRows.length > 0 ? (
           <div className="kerp-low-banner" role="alert">

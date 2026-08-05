@@ -38,6 +38,7 @@ export default function KamdhenuPoDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [materialIns, setMaterialIns] = useState([]);
+  const [materialOuts, setMaterialOuts] = useState([]);
   const [jobWorks, setJobWorks] = useState([]);
   const [busy, setBusy] = useState(''); // '' | 'delete' | 'print'
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -60,12 +61,14 @@ export default function KamdhenuPoDetailPage() {
     // Context lists — non-fatal when they fail.
     (async () => {
       try {
-        const [miRes, jwRes] = await Promise.all([
+        const [miRes, moRes, jwRes] = await Promise.all([
           kamdhenuApi.materialIn.listAll({ poId: id }),
+          kamdhenuApi.materialOut.listAll({ poId: id }),
           kamdhenuApi.jobWorks.listAll({ poId: id }),
         ]);
         if (cancelled) return;
         setMaterialIns(miRes.materialIns || []);
+        setMaterialOuts(moRes.materialOuts || []);
         setJobWorks(jwRes.jobWorks || []);
       } catch {
         /* the context panels just stay empty */
@@ -199,6 +202,7 @@ export default function KamdhenuPoDetailPage() {
           <h2 className="panel__title">Work Order Details</h2>
           <KamdhenuProgress percent={po.donePercent} />
         </div>
+
         <KamdhenuMiniList
           columns={PO_ITEM_COLUMNS}
           rows={po.items || []}
@@ -256,6 +260,27 @@ export default function KamdhenuPoDetailPage() {
               { key: 'items', label: 'Items', render: (mi) => (mi.items || []).length },
             ]}
             rows={materialIns}
+          />
+        )}
+      </div>
+
+      {/* Material OUT, mirroring the IN panel above it — same columns, same
+          shape — so the two sides of this work order's material movement read
+          the same way. The balance of the two is the Material Stock panel. */}
+      <div className="panel">
+        <div className="panel__head">
+          <h2 className="panel__title">Material OUT against this Work Order</h2>
+        </div>
+        {materialOuts.length === 0 ? (
+          <div className="panel__empty">No material OUT vouchers yet.</div>
+        ) : (
+          <KamdhenuMiniList
+            columns={[
+              { key: 'voucherNumber', label: 'Voucher', strong: true },
+              { key: 'outDate', label: 'Date', render: (mo) => fmtDate(mo.outDate) },
+              { key: 'items', label: 'Items', render: (mo) => (mo.items || []).length },
+            ]}
+            rows={materialOuts}
           />
         )}
       </div>

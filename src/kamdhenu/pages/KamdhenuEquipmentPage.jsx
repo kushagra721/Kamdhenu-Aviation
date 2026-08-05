@@ -10,6 +10,12 @@ import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
 
+const EXPORT_COLUMNS = [
+  { key: 'equipmentName', label: 'Name' },
+  { key: 'imageUrl', label: 'Image URL', value: (r) => r.imageUrl || '' },
+  { key: 'createdAt', label: 'Created', value: (r) => fmtDate(r.createdAt) },
+];
+
 /** Equipment = a WORK TYPE (Shuttering, Plaster, Flooring, Painting…) that
  *  POs order quantities of and job works record done quantity against. */
 export default function KamdhenuEquipmentPage() {
@@ -22,6 +28,16 @@ export default function KamdhenuEquipmentPage() {
   const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
+
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const filterParams = { from: from || undefined, to: to || undefined };
+  const activeFilterCount = [from, to].filter(Boolean).length;
+  const clearFilters = () => {
+    setFrom('');
+    setTo('');
+    setPage(1);
+  };
 
   const [modal, setModal] = useState(null); // null | { equipment? }
   const [equipmentName, setEquipmentName] = useState('');
@@ -51,7 +67,7 @@ export default function KamdhenuEquipmentPage() {
     abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.equipment.list({ page, q }, { signal: controller.signal });
+      const res = await kamdhenuApi.equipment.list({ page, q, ...filterParams }, { signal: controller.signal });
       setRows(res.equipment || []);
       setTotalPages(res.pagination?.totalPages || 1);
       setTotal(res.pagination?.total ?? 0);
@@ -67,7 +83,7 @@ export default function KamdhenuEquipmentPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, q]);
+  }, [page, q, from, to]);
 
   const openAdd = () => {
     setImageUrl('');
@@ -136,6 +152,19 @@ export default function KamdhenuEquipmentPage() {
     { key: 'createdAt', label: 'Created', render: (r) => fmtDate(r.createdAt) },
   ];
 
+  const filters = (
+    <>
+      <div className="field">
+        <label className="field__label">Created From</label>
+        <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+      </div>
+      <div className="field">
+        <label className="field__label">Created To</label>
+        <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+      </div>
+    </>
+  );
+
   return (
     <KamdhenuListPage
       title="Equipment"
@@ -149,6 +178,15 @@ export default function KamdhenuEquipmentPage() {
       searchPlaceholder="Search equipment…"
       count={total}
       countLabel="Equipment"
+      filters={filters}
+      filterCount={activeFilterCount}
+      onClearFilters={clearFilters}
+      exportConfig={{
+        filename: 'equipment',
+        title: 'Equipment',
+        columns: EXPORT_COLUMNS,
+        fetchRows: async () => (await kamdhenuApi.equipment.listAll({ q, ...filterParams })).equipment || [],
+      }}
     >
       <KamdhenuDataTable
         columns={columns}

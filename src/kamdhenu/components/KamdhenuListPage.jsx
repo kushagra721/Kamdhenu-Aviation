@@ -2,23 +2,24 @@ import { useState } from 'react';
 import { useKerpIsMobile } from './KamdhenuDataTable.jsx';
 import KamdhenuHeaderActions from './KamdhenuHeaderActions.jsx';
 import KamdhenuFilterDrawer from './KamdhenuFilterDrawer.jsx';
+import KamdhenuExportButtons from './KamdhenuExportButtons.jsx';
 import KamdhenuFab from './KamdhenuFab.jsx';
-import { PlusIcon } from '../../components/icons.jsx';
+import { PlusIcon, FilterIcon } from '../../components/icons.jsx';
 
 /**
  * The chrome every list page in the portal wears: heading, a create action,
- * search, and filters — laid out one way on desktop and another on mobile.
+ * search, filters and export.
  *
- * - **Desktop** is exactly what it always was: heading with a Create button on
- *   the right, and the filter controls inline above the table.
- * - **Mobile** moves search and filters into the shared header (as icons, via
- *   `KamdhenuHeaderActions`), the filters into a right-hand drawer, and Create
- *   into a floating button at the bottom right.
+ * **Filters live in the right-hand drawer on every breakpoint**, opened by a
+ * Filters button (desktop) or the shared header's filter icon (mobile). They
+ * used to sit in an inline bar on desktop, which meant a page's filter fields
+ * had to work in two different layouts and the wide pages pushed their table
+ * below the fold before a single row was visible. One vertical layout, one
+ * place to look.
  *
- * `filters` is rendered **once** and merely placed differently by breakpoint.
- * The pages used to inline the same fields twice — once for the drawer, once
- * for the desktop bar — which is two copies of every filter to keep in step.
- * Pass the fields once; this decides where they live.
+ * `filters` is rendered **once**. The pages used to inline the same fields
+ * twice — once for the drawer, once for the desktop bar — which is two copies
+ * of every filter to keep in step.
  *
  * The page keeps owning its filter *state* and its data fetching: this
  * component holds nothing but the drawer's open/closed flag.
@@ -33,7 +34,11 @@ export default function KamdhenuListPage({
   filters, // JSX: the filter fields, or nothing
   filterCount = 0,
   onClearFilters,
-  headExtra, // anything else that belongs beside the title (e.g. Export buttons)
+  /** { filename, title, columns, rows?, fetchRows? } — see KamdhenuExportButtons.
+   *  Paginated pages must pass `fetchRows` so the file covers every matching
+   *  record, not just the page on screen. */
+  exportConfig,
+  headExtra, // anything else that belongs beside the title
   count, // total matching records, from the server's pagination block
   countLabel = 'Records',
   beforeFilters, // e.g. stat cards that sit between the heading and the filters
@@ -92,18 +97,35 @@ export default function KamdhenuListPage({
 
       {beforeFilters}
 
-      {filters &&
-        (isMobile ? (
-          <KamdhenuFilterDrawer
-            open={filtersOpen}
-            onClose={() => setFiltersOpen(false)}
-            onClear={onClearFilters}
-          >
-            <div className="kerp-filter-bar">{filters}</div>
-          </KamdhenuFilterDrawer>
-        ) : (
+      {/* Filters button + export, above the table on every breakpoint. The
+          button is hidden on mobile, where the shared header already carries a
+          filter icon — two entry points to the same drawer on a 360px screen is
+          just clutter. Export stays visible on both. */}
+      {(filters || exportConfig) && (
+        <div className="kerp-list-toolbar">
+          {filters && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm hide-on-mobile"
+              onClick={() => setFiltersOpen(true)}
+            >
+              <FilterIcon size={15} /> Filters
+              {filterCount > 0 && <span className="kerp-filter-btn__count">{filterCount}</span>}
+            </button>
+          )}
+          {exportConfig && <KamdhenuExportButtons {...exportConfig} />}
+        </div>
+      )}
+
+      {filters && (
+        <KamdhenuFilterDrawer
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          onClear={onClearFilters}
+        >
           <div className="kerp-filter-bar">{filters}</div>
-        ))}
+        </KamdhenuFilterDrawer>
+      )}
 
       {afterFilters}
 

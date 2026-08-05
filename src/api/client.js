@@ -233,7 +233,7 @@ export const kamdhenuApi = {
   // TaskProApi/src/routes/kamdhenu.routes.js) ----
   sites: {
     list: (params, opts) => kamdhenuRequest(`/sites${qs(params)}`, opts),
-    listAll: (opts) => kamdhenuRequest(`/sites${qs({ all: 1 })}`, opts),
+    listAll: (params, opts) => kamdhenuRequest(`/sites${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/sites/${id}`),
     create: (payload) => kamdhenuRequest('/sites', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/sites/${id}`, { method: 'PUT', body: payload }),
@@ -241,7 +241,7 @@ export const kamdhenuApi = {
   },
   equipment: {
     list: (params, opts) => kamdhenuRequest(`/equipment${qs(params)}`, opts),
-    listAll: (opts) => kamdhenuRequest(`/equipment${qs({ all: 1 })}`, opts),
+    listAll: (params, opts) => kamdhenuRequest(`/equipment${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/equipment/${id}`),
     create: (payload) => kamdhenuRequest('/equipment', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/equipment/${id}`, { method: 'PUT', body: payload }),
@@ -249,7 +249,7 @@ export const kamdhenuApi = {
   },
   members: {
     list: (params, opts) => kamdhenuRequest(`/members${qs(params)}`, opts),
-    listAll: (opts) => kamdhenuRequest(`/members${qs({ all: 1 })}`, opts),
+    listAll: (params, opts) => kamdhenuRequest(`/members${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/members/${id}`),
     create: (payload) => kamdhenuRequest('/members', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/members/${id}`, { method: 'PUT', body: payload }),
@@ -257,7 +257,7 @@ export const kamdhenuApi = {
   },
   materials: {
     list: (params, opts) => kamdhenuRequest(`/materials${qs(params)}`, opts),
-    listAll: (opts) => kamdhenuRequest(`/materials${qs({ all: 1 })}`, opts),
+    listAll: (params, opts) => kamdhenuRequest(`/materials${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/materials/${id}`),
     create: (payload) => kamdhenuRequest('/materials', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/materials/${id}`, { method: 'PUT', body: payload }),

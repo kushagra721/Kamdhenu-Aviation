@@ -401,11 +401,19 @@ export default function KamdhenuMarkDonePage() {
         </div>
       )}
       {approverUnit && (
+        // Same annotator as Create Job Work, captioned for what it is capturing
+        // here: the person signing the unit off, not the unit's serial number.
         <KamdhenuImageAnnotator
           file={approverUnit.file}
           initialSerial={approvers[approverUnit.unitId]?.name || ''}
           onCancel={() => setApproverUnit(null)}
           onApply={uploadApprover}
+          title="Approver photo"
+          fieldLabel="Approver Name"
+          placeholder="e.g. Ramesh Kumar"
+          markerPlaceholder="Approver…"
+          placeHint="Tap the photo where the approver is."
+          missingError="Enter the approver's name."
         />
       )}
     </div>

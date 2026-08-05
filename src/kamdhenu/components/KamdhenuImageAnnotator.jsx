@@ -21,8 +21,27 @@ const DEFAULT_POINT = { x: 0.5, y: 0.5 };
  * One marker per image, deliberately: a unit *is* one serial number in the data
  * model, and the marker's text is that unit's `serialNumber` field rather than a
  * second, drifting copy of it.
+ *
+ * **The wording is a prop, not a constant.** Mark As Done reuses this exact flow
+ * to capture the approver's photo, where the label typed onto the picture is the
+ * approver's *name* — every string that said "serial number" was simply wrong
+ * there. The defaults keep the serial-number wording, so the Create Job Work
+ * call site is unchanged; `onApply` still reports the text as `serial` because
+ * that is the field it fills on a job work unit, and renaming it would touch
+ * both call sites for no gain.
  */
-export default function KamdhenuImageAnnotator({ file, initialSerial = '', onCancel, onApply }) {
+export default function KamdhenuImageAnnotator({
+  file,
+  initialSerial = '',
+  onCancel,
+  onApply,
+  title = 'Before picture',
+  fieldLabel = 'Serial Number',
+  placeholder = 'e.g. SN-1024',
+  markerPlaceholder = 'Serial…',
+  placeHint = 'Tap the photo where the serial number is.',
+  missingError = 'Enter the serial number.',
+}) {
   const isMobile = useKerpIsMobile();
   const inputRef = useRef(null);
   const frameRef = useRef(null);
@@ -114,7 +133,7 @@ export default function KamdhenuImageAnnotator({ file, initialSerial = '', onCan
    *  hands back a new File — the caller uploads this, not the original. */
   const apply = async () => {
     if (!serial.trim()) {
-      setError('Enter the serial number.');
+      setError(missingError);
       return;
     }
     setBusy(true);
@@ -190,17 +209,17 @@ export default function KamdhenuImageAnnotator({ file, initialSerial = '', onCan
   };
 
   return createPortal(
-    <div className="kerp-annot" role="dialog" aria-label="Label the before picture">
+    <div className="kerp-annot" role="dialog" aria-label={`Label the ${title.toLowerCase()}`}>
       <header className="kerp-annot__head">
         <button type="button" className="kerp-hdr-btn" onClick={onCancel} disabled={busy} aria-label="Cancel">
           <CloseIcon size={18} />
         </button>
-        <h2 className="kerp-annot__title">Before picture</h2>
+        <h2 className="kerp-annot__title">{title}</h2>
       </header>
 
       <div className="kerp-annot__stage">
         <div className="kerp-annot__frame" ref={frameRef} onClick={placeMarker}>
-          {src && <img src={src} alt="Before" className="kerp-annot__img" draggable={false} />}
+          {src && <img src={src} alt={title} className="kerp-annot__img" draggable={false} />}
 
           {point && (
             <div
@@ -211,7 +230,7 @@ export default function KamdhenuImageAnnotator({ file, initialSerial = '', onCan
             >
               <span className="kerp-annot__dot" />
               <span className="kerp-annot__label">
-                {serial.trim() || 'Serial…'}
+                {serial.trim() || markerPlaceholder}
                 <button
                   type="button"
                   className="kerp-annot__del"
@@ -232,7 +251,7 @@ export default function KamdhenuImageAnnotator({ file, initialSerial = '', onCan
         <p className="kerp-annot__hint">
           {point
             ? 'Drag the marker to move it, or tap the photo to place it elsewhere.'
-            : 'Tap the photo where the serial number is.'}
+            : placeHint}
         </p>
       </div>
 
@@ -240,7 +259,7 @@ export default function KamdhenuImageAnnotator({ file, initialSerial = '', onCan
         {error && <div className="alert alert--error">{error}</div>}
 
         <div className="field">
-          <label className="field__label">Serial Number *</label>
+          <label className="field__label">{fieldLabel} *</label>
           <input
             className="input"
             value={serial}
@@ -250,7 +269,7 @@ export default function KamdhenuImageAnnotator({ file, initialSerial = '', onCan
               // marker in the middle so it's visible and can be dragged.
               if (!point && e.target.value.trim()) setPoint(DEFAULT_POINT);
             }}
-            placeholder="e.g. SN-1024"
+            placeholder={placeholder}
           />
         </div>
 

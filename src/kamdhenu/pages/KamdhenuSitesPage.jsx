@@ -8,6 +8,12 @@ import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
 
+const EXPORT_COLUMNS = [
+  { key: 'siteName', label: 'Site Name' },
+  { key: 'clientName', label: 'Client Name', value: (r) => r.clientName || '' },
+  { key: 'createdAt', label: 'Created', value: (r) => fmtDate(r.createdAt) },
+];
+
 export default function KamdhenuSitesPage() {
   const toast = useKamdhenuToast();
 
@@ -18,6 +24,23 @@ export default function KamdhenuSitesPage() {
   const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
+
+  // Filters. The client list is gathered from the sites themselves rather than
+  // a lookup endpoint — clientName is free text on the site row, so the values
+  // actually in use are the only meaningful options.
+  const [clients, setClients] = useState([]);
+  const [clientFilter, setClientFilter] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+
+  const filterParams = { clientName: clientFilter || undefined, from: from || undefined, to: to || undefined };
+  const activeFilterCount = [clientFilter, from, to].filter(Boolean).length;
+  const clearFilters = () => {
+    setClientFilter('');
+    setFrom('');
+    setTo('');
+    setPage(1);
+  };
 
   const [modal, setModal] = useState(null); // null | { site? }
   const [siteName, setSiteName] = useState('');
@@ -47,7 +70,7 @@ export default function KamdhenuSitesPage() {
     abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.sites.list({ page, q }, { signal: controller.signal });
+      const res = await kamdhenuApi.sites.list({ page, q, ...filterParams }, { signal: controller.signal });
       setRows(res.sites || []);
       setTotalPages(res.pagination?.totalPages || 1);
       setTotal(res.pagination?.total ?? 0);
@@ -63,7 +86,24 @@ export default function KamdhenuSitesPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, q]);
+  }, [page, q, clientFilter, from, to]);
+
+  // Distinct clients for the filter dropdown, loaded once.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await kamdhenuApi.sites.listAll();
+        if (cancelled) return;
+        setClients([...new Set((res.sites || []).map((x) => x.clientName).filter(Boolean))].sort());
+      } catch {
+        /* the dropdown just stays empty */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openAdd = () => {
     setSiteName('');
@@ -119,6 +159,53 @@ export default function KamdhenuSitesPage() {
     { key: 'createdAt', label: 'Created', render: (r) => fmtDate(r.createdAt) },
   ];
 
+  const filters = (
+    <>
+      <div className="field">
+        <label className="field__label">Client</label>
+        <select
+          className="input"
+          value={clientFilter}
+          onChange={(e) => {
+            setClientFilter(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All clients</option>
+          {clients.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label className="field__label">Created From</label>
+        <input
+          className="input"
+          type="date"
+          value={from}
+          onChange={(e) => {
+            setFrom(e.target.value);
+            setPage(1);
+          }}
+        />
+      </div>
+      <div className="field">
+        <label className="field__label">Created To</label>
+        <input
+          className="input"
+          type="date"
+          value={to}
+          onChange={(e) => {
+            setTo(e.target.value);
+            setPage(1);
+          }}
+        />
+      </div>
+    </>
+  );
+
   return (
     <KamdhenuListPage
       title="Sites"
@@ -132,6 +219,15 @@ export default function KamdhenuSitesPage() {
       searchPlaceholder="Search sites…"
       count={total}
       countLabel="Sites"
+      filters={filters}
+      filterCount={activeFilterCount}
+      onClearFilters={clearFilters}
+      exportConfig={{
+        filename: 'sites',
+        title: 'Sites',
+        columns: EXPORT_COLUMNS,
+        fetchRows: async () => (await kamdhenuApi.sites.listAll({ q, ...filterParams })).sites || [],
+      }}
     >
       <KamdhenuDataTable
         columns={columns}

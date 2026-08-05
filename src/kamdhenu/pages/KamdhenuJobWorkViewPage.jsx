@@ -199,10 +199,21 @@ export default function KamdhenuJobWorkViewPage() {
               )}
             </div>
           </div>
-          <div>
-            <div className="field__label">Days</div>
-            <div>{jw.days ?? '—'}</div>
-          </div>
+          {/* Days Done — how long the job actually took, so it only means
+              anything once it is finished. While the job work is still open
+              `days` is a running count to today, which is what the "Days
+              Worked" field above already shows; rendering the same number
+              under a "done" label would claim a completion that hasn't
+              happened, so the field is omitted entirely until then.
+
+              This replaced a second "Days" field that rendered the identical
+              `jw.days` expression as "Days Worked". */}
+          {jw.status === 'DONE' && (
+            <div>
+              <div className="field__label">Days Done</div>
+              <div>{jw.days ?? '—'}</div>
+            </div>
+          )}
           <div className="kerp-detail-grid__wide">
             <div className="field__label">Workers</div>
             <div>

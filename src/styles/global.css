@@ -11387,65 +11387,6 @@ a.btn {
     outline: none;
   }
 
-  /* --- Right-side filter drawer --- */
-  .kerp-drawer__backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 90;
-    background: rgba(15, 23, 42, 0.45);
-    animation: kerpFade 0.18s ease both;
-  }
-
-  .kerp-drawer {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 91;
-    width: min(88vw, 380px);
-    display: flex;
-    flex-direction: column;
-    background: var(--surface);
-    box-shadow: -12px 0 32px rgba(15, 23, 42, 0.18);
-    animation: kerpSlideIn 0.22s cubic-bezier(0.2, 0, 0, 1) both;
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .kerp-drawer__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .kerp-drawer__title { font-size: 17px; font-weight: 800; }
-
-  .kerp-drawer__body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-
-  /* Filters passed as children stack full width without page-level overrides. */
-  .kerp-drawer__body .field,
-  .kerp-drawer__body .kerp-filter-bar__field { width: 100%; }
-  .kerp-drawer__body .kerp-filter-bar { flex-direction: column; align-items: stretch; }
-
-  .kerp-drawer__foot {
-    display: flex;
-    gap: 10px;
-    padding: 14px 16px;
-    border-top: 1px solid var(--border);
-  }
-
-  .kerp-drawer__foot > .btn { flex: 1; min-height: 48px; }
-
   /* --- FAB, clear of the bottom nav --- */
   .kerp-fab {
     position: fixed;
@@ -11469,12 +11410,75 @@ a.btn {
   .kerp-fab:active { transform: scale(0.94); }
 }
 
-/* The FAB and drawer are mobile-only; on desktop the inline buttons remain. */
+/* The FAB stays mobile-only — desktop keeps its inline Create button. The
+   drawer is deliberately NOT hidden here any more: it is where filters live on
+   every breakpoint, so hiding it on desktop made the Filters button do nothing. */
 @media (min-width: 901px) {
-  .kerp-fab,
-  .kerp-drawer,
-  .kerp-drawer__backdrop { display: none; }
+  .kerp-fab { display: none; }
 }
+
+/* --- Right-side filter drawer ---
+   Top-level, NOT inside a breakpoint: filters open in this drawer on desktop
+   too now, having replaced the inline filter bar. While these rules lived in
+   the `max-width: 900px` block the desktop drawer rendered completely
+   unstyled — visible, unpositioned content dumped into the page. */
+.kerp-drawer__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(15, 23, 42, 0.45);
+  animation: kerpFade 0.18s ease both;
+}
+
+.kerp-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 91;
+  width: min(88vw, 380px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  box-shadow: -12px 0 32px rgba(15, 23, 42, 0.18);
+  animation: kerpSlideIn 0.22s cubic-bezier(0.2, 0, 0, 1) both;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.kerp-drawer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.kerp-drawer__title { font-size: 17px; font-weight: 800; }
+
+.kerp-drawer__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Filters passed as children stack full width without page-level overrides. */
+.kerp-drawer__body .field,
+.kerp-drawer__body .kerp-filter-bar__field { width: 100%; }
+.kerp-drawer__body .kerp-filter-bar { flex-direction: column; align-items: stretch; }
+
+.kerp-drawer__foot {
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.kerp-drawer__foot > .btn { flex: 1; min-height: 48px; }
 
 @keyframes kerpSlideIn { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes kerpFade { from { opacity: 0; } to { opacity: 1; } }
@@ -11801,41 +11805,94 @@ a.btn {
   flex-shrink: 0;
 }
 
-/* Filters stack vertically inside the drawer.
-   `.kerp-filter-bar` is a horizontal wrapping flex row on desktop, which is
-   right for the inline bar but wrong in a 320px drawer — the fields sat side by
-   side and ran past the edge. Scoped to the drawer so the desktop bar is
-   untouched. */
+/* Filters stack vertically inside the drawer — on EVERY breakpoint, since the
+   drawer is now the only place filters live. `.kerp-filter-bar` is otherwise a
+   horizontal wrapping flex row, which is wrong in a ~340px drawer: the fields
+   sat side by side and ran past the edge. Scoped to the drawer, so any other
+   use of `.kerp-filter-bar` keeps the row layout.
+
+   These rules used to be gated to `max-width: 900px`, back when desktop showed
+   an inline bar instead. Leaving that gate in place after the move is what
+   would put two fields per row inside the desktop drawer. */
+.kerp-drawer__body .kerp-filter-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 14px;
+  margin-bottom: 0;
+  width: 100%;
+}
+
+.kerp-drawer__body .kerp-filter-bar .field,
+.kerp-drawer__body .kerp-filter-bar .kerp-filter-bar__field {
+  /* The `min-width: 160px` on the row layout is what forced two per row. */
+  min-width: 0;
+  width: 100%;
+}
+
+.kerp-drawer__body .kerp-filter-bar .input,
+.kerp-drawer__body .kerp-filter-bar select.input {
+  width: 100%;
+}
+
+.kerp-drawer__body .kerp-filter-bar__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
 @media (max-width: 900px) {
-  .kerp-drawer__body .kerp-filter-bar {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    flex-wrap: nowrap;
-    gap: 14px;
-    margin-bottom: 0;
-    width: 100%;
-  }
-
-  .kerp-drawer__body .kerp-filter-bar .field,
-  .kerp-drawer__body .kerp-filter-bar .kerp-filter-bar__field {
-    /* The desktop `min-width: 160px` is what forced two fields onto one row. */
-    min-width: 0;
-    width: 100%;
-  }
-
   .kerp-drawer__body .kerp-filter-bar .input,
   .kerp-drawer__body .kerp-filter-bar select.input {
-    width: 100%;
     /* 16px stops iOS/Android auto-zooming the page when the field takes focus. */
     font-size: 16px;
   }
+}
 
-  .kerp-drawer__body .kerp-filter-bar__check {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
+/* Toolbar above the table: the Filters button and the export actions. */
+.kerp-list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+/* Count of applied filters, on the Filters button. */
+.kerp-filter-btn__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.kerp-export {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 720px) {
+  /* "Export Excel"/"Export PDF" don't fit beside each other at 360px; the
+     download icon already carries the meaning, so drop the leading word. */
+  .kerp-export__word {
+    display: none;
+  }
+
+  .kerp-export {
+    margin-left: 0;
   }
 }
 

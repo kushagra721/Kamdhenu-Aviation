@@ -11,6 +11,13 @@ import { fmtQty } from '../components/kamdhenuFormat.js';
 import Modal from '../../components/Modal.jsx';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
 
+const EXPORT_COLUMNS = [
+  { key: 'materialName', label: 'Name' },
+  { key: 'materialCode', label: 'Code' },
+  { key: 'categoryName', label: 'Category', value: (r) => r.categoryName || '' },
+  { key: 'imageUrl', label: 'Image URL', value: (r) => r.imageUrl || '' },
+];
+
 const EMPTY_FORM = {
   materialName: '',
   materialCode: '',
@@ -27,6 +34,22 @@ export default function KamdhenuMaterialsPage() {
   const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
+
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const filterParams = {
+    categoryId: categoryFilter || undefined,
+    from: from || undefined,
+    to: to || undefined,
+  };
+  const activeFilterCount = [categoryFilter, from, to].filter(Boolean).length;
+  const clearFilters = () => {
+    setCategoryFilter('');
+    setFrom('');
+    setTo('');
+    setPage(1);
+  };
 
   const [categories, setCategories] = useState([]);
 
@@ -77,7 +100,7 @@ export default function KamdhenuMaterialsPage() {
     abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.materials.list({ page, q }, { signal: controller.signal });
+      const res = await kamdhenuApi.materials.list({ page, q, ...filterParams }, { signal: controller.signal });
       setRows(res.materials || []);
       setTotalPages(res.pagination?.totalPages || 1);
       setTotal(res.pagination?.total ?? 0);
@@ -93,7 +116,7 @@ export default function KamdhenuMaterialsPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, q]);
+  }, [page, q, categoryFilter, from, to]);
 
   useEffect(() => {
     loadCategories();
@@ -196,6 +219,32 @@ export default function KamdhenuMaterialsPage() {
 
   const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  const filters = (
+    <>
+      <div className="field">
+        <label className="field__label">Category</label>
+        <select
+          className="input"
+          value={categoryFilter}
+          onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
+        >
+          <option value="">All categories</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label className="field__label">Created From</label>
+        <input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+      </div>
+      <div className="field">
+        <label className="field__label">Created To</label>
+        <input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+      </div>
+    </>
+  );
+
   const columns = [
     {
       key: 'imageUrl',
@@ -229,6 +278,15 @@ export default function KamdhenuMaterialsPage() {
       searchPlaceholder="Search materials…"
       count={total}
       countLabel="Materials"
+      filters={filters}
+      filterCount={activeFilterCount}
+      onClearFilters={clearFilters}
+      exportConfig={{
+        filename: 'materials',
+        title: 'Material Master',
+        columns: EXPORT_COLUMNS,
+        fetchRows: async () => (await kamdhenuApi.materials.listAll({ q, ...filterParams })).materials || [],
+      }}
       headExtra={
         <>
         <button type="button" className="btn btn--ghost btn--sm hide-on-mobile" onClick={() => setManageOpen(true)}>
