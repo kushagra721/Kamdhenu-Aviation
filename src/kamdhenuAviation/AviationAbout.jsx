@@ -1,183 +1,226 @@
 import React from 'react';
 import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
-import Grid from '@mui/material/Grid';
 import Typography from '@mui/material/Typography';
-import Stack from '@mui/material/Stack';
-import { SectionHeading, useInView, usePrefersReducedMotion } from './aviationShared';
+import Button from '@mui/material/Button';
+import GseImage from './GseImage';
+import { Reveal, scrollToSection, BRAND } from './aviationShared';
 
-const STATS = [
-  { value: 150, suffix: '+', label: 'Aircraft Painted' },
-  { value: 12, suffix: '+', label: 'Years of Experience' },
-  { value: 40, suffix: '+', label: 'Certified Specialists' },
-  { value: 100, suffix: '%', label: 'Compliance Record' },
+const PILLARS = [
+  {
+    title: 'Engineered in-house',
+    body: 'Design, fabrication, hydraulics and final assembly under one roof — so a change request reaches the people who build it.',
+  },
+  {
+    title: 'Tested before it ships',
+    body: 'Every unit runs a loaded functional test and a documented pre-delivery inspection. The report travels with the machine.',
+  },
+  {
+    title: 'Supported for its life',
+    body: 'Parts, retrofits and refurbishment for equipment we built a decade ago. Long service life is a design goal, not a slogan.',
+  },
 ];
 
-/** Count-up number that animates when scrolled into view. */
-function StatCounter({ value, suffix, label, animate }) {
-  const [display, setDisplay] = React.useState(animate ? 0 : value);
-  const started = React.useRef(false);
-
-  React.useEffect(() => {
-    if (!animate) {
-      setDisplay(value);
-      return undefined;
-    }
-    if (started.current) return undefined;
-    started.current = true;
-    const duration = 1400;
-    const start = performance.now();
-    let raf;
-    const tick = (now) => {
-      const t = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
-      setDisplay(Math.round(eased * value));
-      if (t < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [animate, value]);
-
-  return (
-    <Box sx={{ textAlign: 'center' }}>
-      <Typography
-        component="p"
-        sx={{
-          fontWeight: 800,
-          fontSize: { xs: 32, md: 40 },
-          letterSpacing: '-0.02em',
-          background: 'linear-gradient(90deg, #0a4da3, #2196f3)',
-          WebkitBackgroundClip: 'text',
-          backgroundClip: 'text',
-          color: 'transparent',
-          lineHeight: 1.1,
-        }}
-      >
-        {display}
-        {suffix}
-      </Typography>
-      <Typography sx={{ color: 'text.secondary', fontWeight: 600, fontSize: 14, mt: 0.5 }}>
-        {label}
-      </Typography>
-    </Box>
-  );
-}
-
-/** Small supporting vignette — a tail fin being masked and painted. */
-function TailFinVignetteSvg() {
-  return (
-    <svg
-      viewBox="0 0 420 300"
-      role="img"
-      aria-label="Illustration of an aircraft tail fin being masked and spray painted"
-      style={{ width: '100%', height: 'auto', display: 'block' }}
-    >
-      <defs>
-        <linearGradient id="kh-vig-bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#eef5ff" />
-          <stop offset="1" stopColor="#dcebfc" />
-        </linearGradient>
-      </defs>
-      <rect x="0" y="0" width="420" height="300" rx="20" fill="url(#kh-vig-bg)" />
-      {/* floor line */}
-      <line x1="20" y1="252" x2="400" y2="252" stroke="#b9d0ec" strokeWidth="3" />
-      {/* tail fin */}
-      <path d="M150 252 L228 60 Q238 42 252 52 L246 252 Z" fill="#ffffff" stroke="#c3d6ee" strokeWidth="3" />
-      {/* painted band */}
-      <path d="M184 168 L249 148 L247 196 L172 198 Z" fill="#2196f3" />
-      {/* masking tape */}
-      <line x1="184" y1="168" x2="249" y2="148" stroke="#8fb0d8" strokeWidth="4" strokeDasharray="9 7" />
-      <line x1="172" y1="198" x2="247" y2="196" stroke="#8fb0d8" strokeWidth="4" strokeDasharray="9 7" />
-      {/* painter figure */}
-      <g>
-        <rect x="300" y="176" width="20" height="36" rx="9" fill="#2196f3" />
-        <circle cx="310" cy="164" r="11" fill="#f2c9a8" />
-        <path d="M301 162 a11 11 0 0 1 18 -4 l-4 10 z" fill="#ffffff" />
-        <rect x="306" y="166" width="11" height="5" rx="2.5" fill="#9fb8d6" />
-        {/* arm + spray wand */}
-        <line x1="302" y1="186" x2="278" y2="176" stroke="#2196f3" strokeWidth="7" strokeLinecap="round" />
-        <rect x="260" y="170" width="20" height="7" rx="3.5" fill="#33517a" />
-        <g fill="#2196f3" opacity="0.35">
-          <circle cx="254" cy="172" r="5" />
-          <circle cx="245" cy="167" r="3.6" />
-          <circle cx="247" cy="179" r="3.2" />
-        </g>
-        {/* legs */}
-        <rect x="302" y="210" width="8" height="26" rx="3.5" fill="#1b6fc4" />
-        <rect x="312" y="210" width="8" height="26" rx="3.5" fill="#1b6fc4" />
-      </g>
-      {/* paint can */}
-      <rect x="352" y="216" width="30" height="34" rx="5" fill="#dfeafa" stroke="#a9c6e8" strokeWidth="3" />
-      <rect x="352" y="228" width="30" height="6" fill="#0a4da3" opacity="0.8" />
-      {/* soft shadow */}
-      <ellipse cx="230" cy="258" rx="150" ry="10" fill="#0a4da3" opacity="0.06" />
-    </svg>
-  );
-}
-
+/**
+ * About — split layout: story on one side, facility photograph on the other,
+ * with a small credential card overlapping the image so the two columns
+ * interlock rather than sitting as two separate blocks.
+ */
 export default function AviationAbout() {
-  const reduceMotion = usePrefersReducedMotion();
-  const [statsRef, statsInView] = useInView({ threshold: 0.3 });
-
   return (
-    <Box component="section" id="about" sx={{ py: { xs: 8, md: 12 }, bgcolor: '#ffffff' }}>
+    <Box component="section" id="about" sx={{ py: { xs: 8, md: 13 }, bgcolor: '#fff' }}>
       <Container maxWidth="lg">
-        <SectionHeading
-          overline="About Us"
-          title="Precision painting for demanding airframes"
-        />
-        <Grid container spacing={{ xs: 5, md: 8 }} alignItems="center">
-          <Grid size={{ xs: 12, md: 7 }}>
-            <Stack spacing={2.5}>
-              <Typography sx={{ color: 'text.secondary', fontSize: 17, lineHeight: 1.8 }}>
-                Kamdhenu Aviation is a specialist aircraft painting and surface solutions
-                company. From narrow-body airliners to business jets, we deliver
-                showroom-quality exterior finishes engineered to withstand the extremes of
-                flight — UV, temperature cycling, and high-speed airflow.
-              </Typography>
-              <Typography sx={{ color: 'text.secondary', fontSize: 17, lineHeight: 1.8 }}>
-                Every project runs through certified, OEM-aligned processes inside
-                climate-controlled, hangar-grade facilities. Our crews handle stripping,
-                surface preparation, priming, livery application and clear-coat protection
-                as a single, documented workflow.
-              </Typography>
-              <Typography sx={{ color: 'text.secondary', fontSize: 17, lineHeight: 1.8 }}>
-                The result: liveries that look immaculate on delivery day and stay
-                protected for years of service — backed by full quality documentation for
-                your maintenance records.
-              </Typography>
-            </Stack>
-          </Grid>
-          <Grid size={{ xs: 12, md: 5 }}>
-            <Box sx={{ borderRadius: 5, overflow: 'hidden', boxShadow: '0 16px 44px rgba(10,77,163,0.12)' }}>
-              <TailFinVignetteSvg />
-            </Box>
-          </Grid>
-        </Grid>
-
-        {/* Stat strip */}
         <Box
-          ref={statsRef}
           sx={{
-            mt: { xs: 6, md: 9 },
-            p: { xs: 3.5, md: 5 },
-            borderRadius: 4,
-            bgcolor: '#f5f9ff',
-            border: '1px solid #e3eefc',
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+            gap: { xs: 5, md: 8 },
+            alignItems: 'center',
           }}
         >
-          <Grid container spacing={{ xs: 4, md: 2 }}>
-            {STATS.map((s) => (
-              <Grid key={s.label} size={{ xs: 6, md: 3 }}>
-                <StatCounter
-                  value={s.value}
-                  suffix={s.suffix}
-                  label={s.label}
-                  animate={statsInView && !reduceMotion}
-                />
-              </Grid>
-            ))}
-          </Grid>
+          {/* ---------- image ---------- */}
+          <Reveal>
+            <Box sx={{ position: 'relative', pb: { xs: 6, md: 7 }, pr: { xs: 0, md: 5 } }}>
+              <GseImage
+                name="aboutFacility"
+                rounded="24px"
+                sx={{ boxShadow: '0 26px 56px rgba(10,42,82,0.20)' }}
+              />
+
+              {/* Overlapping credential card */}
+              <Box
+                sx={{
+                  position: 'absolute',
+                  right: { xs: 12, md: 0 },
+                  bottom: 0,
+                  px: 2.75,
+                  py: 2.25,
+                  borderRadius: '18px',
+                  bgcolor: '#fff',
+                  border: '1px solid #e6eefb',
+                  boxShadow: '0 20px 44px rgba(10,42,82,0.18)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 2,
+                  maxWidth: { xs: 260, md: 300 },
+                }}
+              >
+                <Box
+                  sx={{
+                    width: 46,
+                    height: 46,
+                    flexShrink: 0,
+                    borderRadius: '13px',
+                    display: 'grid',
+                    placeItems: 'center',
+                    background: `linear-gradient(135deg, ${BRAND.blue}, ${BRAND.blueLight})`,
+                    color: '#fff',
+                  }}
+                >
+                  <Box component="svg" viewBox="0 0 24 24" sx={{ width: 22, height: 22 }} aria-hidden="true">
+                    <path
+                      d="M12 3 4 6.5V12c0 5 3.4 8.2 8 9 4.6-.8 8-4 8-9V6.5L12 3Z"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="m8.6 12.2 2.4 2.4 4.4-4.6"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Box>
+                </Box>
+                <Box>
+                  <Typography sx={{ fontSize: 15, fontWeight: 800, color: BRAND.ink, lineHeight: 1.3 }}>
+                    Quality management
+                  </Typography>
+                  <Typography sx={{ fontSize: 12.5, color: BRAND.slate, mt: 0.3 }}>
+                    ISO-aligned processes, documented at every stage
+                  </Typography>
+                </Box>
+              </Box>
+            </Box>
+          </Reveal>
+
+          {/* ---------- copy ---------- */}
+          <Reveal delay={100}>
+            <Box>
+              <Typography
+                component="p"
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  color: BRAND.blue,
+                  fontWeight: 700,
+                  letterSpacing: '0.22em',
+                  textTransform: 'uppercase',
+                  fontSize: 12.5,
+                  mb: 1.75,
+                  '&::before': {
+                    content: '""',
+                    width: 26,
+                    height: 2,
+                    borderRadius: 2,
+                    bgcolor: 'currentColor',
+                    opacity: 0.7,
+                  },
+                }}
+              >
+                About Kamdhenu
+              </Typography>
+
+              <Typography
+                component="h2"
+                sx={{
+                  fontSize: { xs: 30, sm: 36, md: 42 },
+                  fontWeight: 800,
+                  color: BRAND.ink,
+                  lineHeight: 1.15,
+                  letterSpacing: '-0.02em',
+                  mb: 2.5,
+                }}
+              >
+                Ground support equipment, built by people who maintain it
+              </Typography>
+
+              <Typography sx={{ fontSize: { xs: 15.5, md: 17 }, lineHeight: 1.8, color: BRAND.slate, mb: 2 }}>
+                Kamdhenu Aviation designs and manufactures ground support equipment for airports,
+                cargo terminals, MRO facilities and defence operators. We started in aviation
+                surface treatment and moved into GSE for the same reason our customers stay: the
+                work is judged on whether the aircraft leaves on time.
+              </Typography>
+
+              <Typography sx={{ fontSize: { xs: 15.5, md: 17 }, lineHeight: 1.8, color: BRAND.slate, mb: 4 }}>
+                Everything is engineered against the operation it will serve — fleet mix, apron
+                geometry, climate and the shift pattern of the crew who will use it at three in the
+                morning.
+              </Typography>
+
+              <Box sx={{ display: 'grid', gap: 2.5, mb: 4.5 }}>
+                {PILLARS.map((p) => (
+                  <Box key={p.title} sx={{ display: 'flex', gap: 2 }}>
+                    <Box
+                      aria-hidden="true"
+                      sx={{
+                        width: 24,
+                        height: 24,
+                        mt: 0.35,
+                        flexShrink: 0,
+                        borderRadius: '50%',
+                        display: 'grid',
+                        placeItems: 'center',
+                        bgcolor: '#e6f6ec',
+                        color: '#1c8a4b',
+                      }}
+                    >
+                      <Box component="svg" viewBox="0 0 24 24" sx={{ width: 13, height: 13 }}>
+                        <path
+                          d="m5 13 4.5 4.5L19 8"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </Box>
+                    </Box>
+                    <Box>
+                      <Typography sx={{ fontSize: 16, fontWeight: 800, color: BRAND.ink, mb: 0.4 }}>
+                        {p.title}
+                      </Typography>
+                      <Typography sx={{ fontSize: 14.5, lineHeight: 1.7, color: BRAND.slate }}>
+                        {p.body}
+                      </Typography>
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+
+              <Button
+                variant="contained"
+                size="large"
+                onClick={() => scrollToSection('contact')}
+                sx={{
+                  px: 3.4,
+                  py: 1.4,
+                  background: `linear-gradient(135deg, ${BRAND.blue} 0%, ${BRAND.blueLight} 100%)`,
+                  boxShadow: '0 10px 26px rgba(10,77,163,0.30)',
+                  '&:hover': {
+                    background: `linear-gradient(135deg, #083a7c 0%, #1a86e0 100%)`,
+                    boxShadow: '0 14px 32px rgba(10,77,163,0.40)',
+                  },
+                }}
+              >
+                Talk to our team
+              </Button>
+            </Box>
+          </Reveal>
         </Box>
       </Container>
     </Box>

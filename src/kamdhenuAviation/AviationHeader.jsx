@@ -15,9 +15,10 @@ import AviationLogo from './AviationLogo';
 import { scrollToSection } from './aviationShared';
 
 const NAV_LINKS = [
+  { label: 'Products', id: 'products' },
+  { label: 'Capabilities', id: 'why-us' },
+  { label: 'Industries', id: 'industries' },
   { label: 'About', id: 'about' },
-  { label: 'Services', id: 'services' },
-  { label: 'Why Us', id: 'why-us' },
   { label: 'Contact', id: 'contact' },
 ];
 

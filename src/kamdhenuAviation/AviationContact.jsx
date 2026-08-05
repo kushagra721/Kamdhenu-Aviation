@@ -71,8 +71,8 @@ export default function AviationContact() {
       <Container maxWidth="lg">
         <SectionHeading
           overline="Contact"
-          title="Let's plan your next repaint"
-          subtitle="Tell us about your aircraft and timelines — our project team responds within one business day."
+          title="Let's specify the right equipment"
+          subtitle="Tell us your fleet mix, stand layout and turnaround targets — our engineering team responds within one business day."
         />
         <Grid container spacing={{ xs: 4, md: 6 }}>
           {/* Info column */}

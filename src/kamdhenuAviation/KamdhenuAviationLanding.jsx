@@ -4,9 +4,14 @@ import CssBaseline from '@mui/material/CssBaseline';
 import Box from '@mui/material/Box';
 import AviationHeader from './AviationHeader';
 import AviationHero from './AviationHero';
-import AviationAbout from './AviationAbout';
-import AviationServices from './AviationServices';
+import AviationCategories from './AviationCategories';
+import AviationFeatured from './AviationFeatured';
+import AviationStats from './AviationStats';
 import AviationWhyChooseUs from './AviationWhyChooseUs';
+import AviationIndustries from './AviationIndustries';
+import AviationAbout from './AviationAbout';
+import AviationTestimonials from './AviationTestimonials';
+import AviationCta from './AviationCta';
 import AviationContact from './AviationContact';
 import AviationFooter from './AviationFooter';
 
@@ -57,7 +62,7 @@ export default function KamdhenuAviationLanding() {
   React.useEffect(() => {
     // --- swap title + favicon, remembering previous values for restore ---
     const prevTitle = document.title;
-    document.title = 'Kamdhenu Aviation — Aircraft Painting & Aviation Surface Solutions';
+    document.title = 'Kamdhenu Aviation — Ground Support Equipment for Modern Aviation';
 
     let link = document.querySelector('link[rel="icon"]');
     let createdLink = false;
@@ -104,11 +109,20 @@ export default function KamdhenuAviationLanding() {
           '& section[id]': { scrollMarginTop: '84px' },
         }}
       >
+        {/* Order is deliberate: what we sell → proof → who it's for → who we
+            are → social proof → ask. Dark sections (hero, stats, CTA) are
+            spaced so the page alternates tone rather than running white for
+            six screens. */}
         <AviationHeader />
         <AviationHero />
-        <AviationAbout />
-        <AviationServices />
+        <AviationCategories />
+        <AviationFeatured />
+        <AviationStats />
         <AviationWhyChooseUs />
+        <AviationIndustries />
+        <AviationAbout />
+        <AviationTestimonials />
+        <AviationCta />
         <AviationContact />
         <AviationFooter />
       </Box>

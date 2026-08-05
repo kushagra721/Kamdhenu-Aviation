@@ -146,7 +146,23 @@ export default function KamdhenuMarkDonePage() {
     }
   };
 
-  const readyIds = Object.keys(pictures);
+  /**
+   * A unit may only be completed with BOTH its after picture and its approver
+   * capture — photo *and* name. The approver is the sign-off: a unit marked
+   * done with nobody attached to it is exactly the record this screen exists to
+   * prevent, so an incomplete unit is not "ready" rather than being submitted
+   * with blank approver fields.
+   *
+   * The name comes from the label typed onto the approver photo in the
+   * annotator, so in practice the two arrive together — but they are checked
+   * separately because a photo can be uploaded and the flow abandoned.
+   */
+  const isUnitReady = (unitId) =>
+    !!pictures[unitId] && !!approvers[unitId]?.url && !!(approvers[unitId]?.name || '').trim();
+
+  const readyIds = Object.keys(pictures).filter(isUnitReady);
+  /** Units with an after picture but no approver yet — the actionable gap. */
+  const awaitingApprover = Object.keys(pictures).filter((id) => !isUnitReady(id));
 
   const markDone = async () => {
     if (!readyIds.length) return;
@@ -377,6 +393,18 @@ export default function KamdhenuMarkDonePage() {
                   </tbody>
                 </table>
               </div>
+              )}
+
+              {/* Says WHY the button is inert. A disabled control with no
+                  explanation is the most common dead end on this screen — the
+                  after picture is uploaded, the row looks finished, and the
+                  missing piece is the approver. */}
+              {awaitingApprover.length > 0 && (
+                <div className="alert alert--warn" style={{ marginTop: 16 }} role="status">
+                  {awaitingApprover.length === 1
+                    ? '1 unit still needs an approver photo and name before it can be marked done.'
+                    : `${awaitingApprover.length} units still need an approver photo and name before they can be marked done.`}
+                </div>
               )}
 
               <div className="kerp-head-actions" style={{ marginTop: 16 }}>
