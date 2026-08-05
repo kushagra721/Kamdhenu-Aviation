@@ -175,7 +175,7 @@ export default function KamdhenuReportsPage() {
                 type="button"
                 className="btn btn--ghost btn--sm"
                 disabled={report.rows.length === 0}
-                onClick={() => printTable(report.title, exportColumns, report.rows)}
+                onClick={() => { printTable(report.title, exportColumns, report.rows); }}
               >
                 Print / PDF
               </button>

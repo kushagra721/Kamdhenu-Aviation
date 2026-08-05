@@ -44,4 +44,15 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Declared so @capacitor/camera's Camera source can ask for it at
+         runtime: the "Camera" button on the job-work / mark-as-done photo
+         pickers opens the camera app directly, and Android only prompts for a
+         permission the manifest declares. The gallery source uses the system
+         photo picker, which needs no read permission. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Not required — this keeps the app installable on tablets and devices
+         with no rear camera, where the Gallery button still works. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

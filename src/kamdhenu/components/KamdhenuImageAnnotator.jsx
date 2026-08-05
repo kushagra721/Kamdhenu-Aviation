@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useKerpIsMobile } from './KamdhenuDataTable.jsx';
+import { nativePhoto, isCancel, openFileInput } from './kamdhenuCapture.js';
+import { isNativeApp } from '../../utils/native.js';
 import { CameraIcon, ImageIcon, TrashIcon, CloseIcon } from '../../components/icons.jsx';
 
 /** Where the marker sits, as a fraction of the image — resolution-independent,
@@ -107,19 +109,25 @@ export default function KamdhenuImageAnnotator({
     window.addEventListener('pointerup', end);
   };
 
-  const openPicker = (useCamera) => {
-    const el = inputRef.current;
-    if (!el) return;
-    if (useCamera) el.setAttribute('capture', 'environment');
-    else el.removeAttribute('capture');
-    el.accept = 'image/*';
-    el.click();
+  /** Retake / Replace take the same route as the picker that opened this
+   *  editor — the Capacitor camera inside the app, a file input on the web —
+   *  so "Retake" really does open the camera rather than whatever chooser the
+   *  WebView decides on. See `kamdhenuCapture.js`. */
+  const openPicker = async (useCamera) => {
+    if (!isNativeApp()) {
+      openFileInput(inputRef.current, useCamera);
+      return;
+    }
+    try {
+      const file = await nativePhoto(useCamera);
+      if (file) useImage(file);
+    } catch (err) {
+      if (isCancel(err)) return;
+      openFileInput(inputRef.current, useCamera);
+    }
   };
 
-  const replaceImage = (e) => {
-    const picked = e.target.files?.[0];
-    e.target.value = '';
-    if (!picked) return;
+  const useImage = (picked) => {
     if (picked.type && !picked.type.startsWith('image/')) {
       setError('Please choose an image file');
       return;
@@ -127,6 +135,12 @@ export default function KamdhenuImageAnnotator({
     setError('');
     setCurrent(picked);
     setPoint(null); // the old position means nothing on a different photo
+  };
+
+  const replaceImage = (e) => {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (picked) useImage(picked);
   };
 
   /** Redraws the photo at its natural resolution with the marker on top and

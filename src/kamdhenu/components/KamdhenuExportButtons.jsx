@@ -41,8 +41,8 @@ export default function KamdhenuExportButtons({
         toast.error('Nothing to export for these filters');
         return;
       }
-      if (kind === 'csv') exportCsv(filename, columns, data);
-      else printTable(title, columns, data);
+      if (kind === 'csv') await exportCsv(filename, columns, data);
+      else await printTable(title, columns, data);
       if (data.length >= CAP) {
         toast.error(`Export capped at ${CAP.toLocaleString()} rows — narrow the filters for the rest`);
       }

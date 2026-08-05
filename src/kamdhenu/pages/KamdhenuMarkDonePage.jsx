@@ -275,50 +275,63 @@ export default function KamdhenuMarkDonePage() {
                         </span>
                       </div>
                       <div className="kerp-unit-card__sub">{detail?.equipmentName || '—'}</div>
-                      {pictures[u.id] ? (
-                        <KamdhenuThumb
-                          url={pictures[u.id]}
-                          alt={`After ${u.serialNumber}`}
-                          onRemove={() =>
-                            setPictures((p) => {
-                              const next = { ...p };
-                              delete next[u.id];
-                              return next;
-                            })
-                          }
-                        />
-                      ) : (
-                        <KamdhenuImagePicker
-                          onPick={(e) => pickPicture(u.id, e)}
-                          disabled={uploadingId !== null}
-                          busy={uploadingId === u.id}
-                        />
-                      )}
 
-                      {/* Approver capture — same annotator flow as Create Job
-                          Work: the label typed on the photo is the name. */}
-                      {approvers[u.id]?.url ? (
-                        <div className="kerp-approver">
+                      {/* Both blocks carry their own heading. The card stacks
+                          two pickers whose buttons are identical, and the
+                          desktop table's column headers don't exist here — so
+                          without these the user can't tell which photo they are
+                          about to take. The heading stays after the picture is
+                          uploaded, naming the thumbnail too. */}
+                      <div className="kerp-unit-card__field">
+                        <span className="kerp-imgpick__label">After Picture</span>
+                        {pictures[u.id] ? (
                           <KamdhenuThumb
-                            url={approvers[u.id].url}
-                            alt={`Approver ${u.serialNumber}`}
+                            url={pictures[u.id]}
+                            alt={`After ${u.serialNumber}`}
                             onRemove={() =>
-                              setApprovers((a) => {
-                                const next = { ...a };
+                              setPictures((p) => {
+                                const next = { ...p };
                                 delete next[u.id];
                                 return next;
                               })
                             }
                           />
-                          <span className="kerp-approver__name">{approvers[u.id].name || '—'}</span>
-                        </div>
-                      ) : (
-                        <KamdhenuImagePicker
-                          onPick={(e) => pickApprover(u.id, e)}
-                          disabled={uploadingId !== null}
-                          busy={uploadingId === u.id}
-                        />
-                      )}
+                        ) : (
+                          <KamdhenuImagePicker
+                            onPick={(e) => pickPicture(u.id, e)}
+                            disabled={uploadingId !== null}
+                            busy={uploadingId === u.id}
+                          />
+                        )}
+                      </div>
+
+                      {/* Approver capture — same annotator flow as Create Job
+                          Work: the label typed on the photo is the name. */}
+                      <div className="kerp-unit-card__field">
+                        <span className="kerp-imgpick__label">Approver Photo</span>
+                        {approvers[u.id]?.url ? (
+                          <div className="kerp-approver">
+                            <KamdhenuThumb
+                              url={approvers[u.id].url}
+                              alt={`Approver ${u.serialNumber}`}
+                              onRemove={() =>
+                                setApprovers((a) => {
+                                  const next = { ...a };
+                                  delete next[u.id];
+                                  return next;
+                                })
+                              }
+                            />
+                            <span className="kerp-approver__name">{approvers[u.id].name || '—'}</span>
+                          </div>
+                        ) : (
+                          <KamdhenuImagePicker
+                            onPick={(e) => pickApprover(u.id, e)}
+                            disabled={uploadingId !== null}
+                            busy={uploadingId === u.id}
+                          />
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

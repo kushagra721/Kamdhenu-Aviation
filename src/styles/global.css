@@ -11234,6 +11234,22 @@ a.btn {
    desktop; they share the row and wrap rather than overflow a narrow card. */
 .kerp-imgpick {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The label names what this picker is for — After Picture vs Approver Photo.
+   Without it the two stacked pickers on Mark As Done are identical. */
+.kerp-imgpick__label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.kerp-imgpick__row {
+  display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -11285,6 +11301,13 @@ a.btn {
   font-size: 13px;
   color: var(--text-muted);
   margin-top: -6px;
+}
+
+/* One labelled block per photo (After Picture / Approver Photo). */
+.kerp-unit-card__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 /* ===========================================================================

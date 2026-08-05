@@ -130,7 +130,7 @@ export default function KamdhenuPoDetailPage() {
         `<td style="font-weight:800">${fmtQty(po.totalPendingQty)}</td><td></td></tr>` +
         `</tfoot></table>` +
         (company.invoiceNotes ? `<p style="font-size:11px;margin-top:16px">${esc(company.invoiceNotes)}</p>` : '');
-      printSection(`Work Order ${po.poNumber}`, html);
+      await printSection(`Work Order ${po.poNumber}`, html);
     } finally {
       setBusy('');
     }
