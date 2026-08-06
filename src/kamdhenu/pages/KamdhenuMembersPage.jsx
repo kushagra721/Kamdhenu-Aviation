@@ -16,7 +16,7 @@ const EXPORT_COLUMNS = [
   { key: 'status', label: 'Status', value: (r) => r.status || '' },
 ];
 
-const ROLE_SUGGESTIONS = ['Supervisor', 'Painter', 'Mason', 'Helper', 'Carpenter', 'Electrician'];
+const ROLE_SUGGESTIONS = ['Supervisor', 'Applicator', 'Mason', 'Helper', 'Carpenter', 'Electrician'];
 
 const EMPTY_FORM = {
   name: '',
