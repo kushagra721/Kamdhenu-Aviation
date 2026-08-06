@@ -49,6 +49,10 @@ export default function KamdhenuEquipmentPage() {
   const [to, setTo] = useState('');
   const filterParams = { from: from || undefined, to: to || undefined };
   const activeFilterCount = [from, to].filter(Boolean).length;
+  // Is the list actually narrowed right now? Decides whether "Delete all
+  // (results only)" is a distinct action or just "Delete all" in disguise.
+  const hasNarrowing = Boolean(q) || activeFilterCount > 0;
+
   const clearFilters = () => {
     setFrom('');
     setTo('');
@@ -156,7 +160,12 @@ export default function KamdhenuEquipmentPage() {
   const runBulkDelete = async () => {
     setBulkBusy(true);
     try {
-      const payload = bulkTarget === 'all' ? { all: true } : { ids: [...selected] };
+      const payload =
+        bulkTarget === 'all'
+          ? { all: true }
+          : bulkTarget === 'results'
+            ? { filters: { q: q || undefined, ...filterParams } }
+            : { ids: [...selected] };
       const res = await kamdhenuApi.equipment.bulkDelete(payload);
       setSelected(new Set());
       setBulkTarget(null);
@@ -244,11 +253,29 @@ export default function KamdhenuEquipmentPage() {
       }}
       importAction={{ onClick: () => setImportOpen(true) }}
       deleteAction={{
-        label: selected.size ? `Delete (${selected.size})` : 'Delete All',
-        onClick: () => setBulkTarget(selected.size ? 'selected' : 'all'),
-        // Badges the mobile header's trash icon.
+        label: 'Delete',
         count: selected.size,
         disabled: !total && !selected.size,
+        items: [
+          {
+            label: 'Delete selected',
+            hint: selected.size || null,
+            disabled: !selected.size,
+            danger: true,
+            onClick: () => setBulkTarget('selected'),
+          },
+          {
+            // Disabled with nothing filtered — see the note on the Materials
+            // page: unfiltered, this is "Delete all" wearing a safer label.
+            label: 'Delete all (Results only)',
+            hint: total ?? null,
+            disabled: !total || !hasNarrowing,
+            danger: true,
+            onClick: () => setBulkTarget('results'),
+          },
+          { label: 'Delete all', disabled: !total, danger: true, onClick: () => setBulkTarget('all') },
+        ],
+        onMobileClick: () => setBulkTarget(selected.size ? 'selected' : 'all'),
       }}
     >
       {selected.size > 0 && (
@@ -261,6 +288,10 @@ export default function KamdhenuEquipmentPage() {
       )}
 
       <KamdhenuDataTable
+        // With the row's action icons gone, the row itself opens the record.
+        // This modal IS the detail view for these masters — there is no
+        // detail route for them.
+        onRowClick={openEdit}
         columns={columns}
         rows={rows}
         loading={loading}
@@ -273,21 +304,6 @@ export default function KamdhenuEquipmentPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search equipment…"
         emptyText="No equipment yet — add the first one."
-        actions={(row) => (
-          <>
-            <button type="button" className="icon-btn" title="Edit" onClick={() => openEdit(row)}>
-              <EditIcon size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn--danger"
-              title="Delete"
-              onClick={() => setDeleting(row)}
-            >
-              <TrashIcon size={15} />
-            </button>
-          </>
-        )}
       />
 
       <KamdhenuImportWizard
@@ -315,11 +331,19 @@ export default function KamdhenuEquipmentPage() {
 
       <KamdhenuConfirmDialog
         open={!!bulkTarget}
-        title={bulkTarget === 'all' ? 'Delete every equipment?' : `Delete ${selected.size} equipment?`}
+        title={
+          bulkTarget === 'all'
+            ? 'Delete every equipment?'
+            : bulkTarget === 'results'
+              ? `Delete all ${total ?? 0} matching equipment?`
+              : `Delete ${selected.size} equipment?`
+        }
         message={
           bulkTarget === 'all'
-            ? 'Every work type will be removed. Any still used by a work order or job work is kept and reported.'
-            : 'The selected work types will be removed. Any still used by a work order or job work is kept and reported.'
+            ? 'Every work type will be removed, including any hidden by your current filters. Anything still used by a work order or job work is kept and reported.'
+            : bulkTarget === 'results'
+              ? 'Every work type matching your current search and filters will be removed. Anything still used by a work order or job work is kept and reported.'
+              : 'The selected work types will be removed. Anything still used by a work order or job work is kept and reported.'
         }
         confirmLabel="Delete"
         danger
@@ -329,6 +353,7 @@ export default function KamdhenuEquipmentPage() {
       />
 
       <KamdhenuFormModal
+        onDelete={modal?.equipment ? () => { setDeleting(modal.equipment); setModal(null); } : undefined}
         title={modal?.equipment ? 'Edit Equipment' : 'Add Equipment'}
         open={!!modal}
         onClose={() => setModal(null)}

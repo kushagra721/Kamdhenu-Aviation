@@ -269,6 +269,10 @@ export default function KamdhenuMembersPage() {
       }}
     >
       <KamdhenuDataTable
+        // With the row's action icons gone, the row itself opens the record.
+        // This modal IS the detail view for these masters — there is no
+        // detail route for them.
+        onRowClick={openEdit}
         columns={columns}
         rows={rows}
         loading={loading}
@@ -279,32 +283,10 @@ export default function KamdhenuMembersPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search members…"
         emptyText="No members yet — add the first one."
-        actions={(row) =>
-          // The platform admin is merged into this list from `kamdhenu_admins`
-          // so the account people sign in with is visible — but it isn't a
-          // member row, so the member CRUD endpoints can't act on it. No
-          // buttons rather than buttons that would 404.
-          row.isAdmin ? (
-            <span className="muted">—</span>
-          ) : (
-          <>
-            <button type="button" className="icon-btn" title="Edit" onClick={() => openEdit(row)}>
-              <EditIcon size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn--danger"
-              title="Delete"
-              onClick={() => setDeleting(row)}
-            >
-              <TrashIcon size={15} />
-            </button>
-          </>
-          )
-        }
       />
 
       <KamdhenuFormModal
+        onDelete={modal?.member ? () => { setDeleting(modal.member); setModal(null); } : undefined}
         title={modal?.member ? 'Edit Member' : 'Add Member'}
         open={!!modal}
         onClose={() => setModal(null)}

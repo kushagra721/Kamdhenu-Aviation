@@ -210,36 +210,7 @@ export default function KamdhenuMaterialOutListPage() {
         emptyText="No material OUT vouchers yet."
         // Actions live on the detail page on a phone; the card opens it on tap.
         mobileColumns={['voucherNumber', 'outDate', 'siteName', 'poNumber']}
-        hideActionsOnMobile
         onRowClick={(row) => navigate(`/kamdhenu/material-out/${row.id}`)}
-        actions={(row) => (
-          <>
-            <button
-              type="button"
-              className="icon-btn"
-              title="View"
-              onClick={() => navigate(`/kamdhenu/material-out/${row.id}`)}
-            >
-              <EyeIcon size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              title="Edit"
-              onClick={() => navigate(`/kamdhenu/material-out/${row.id}/edit`)}
-            >
-              <EditIcon size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn--danger"
-              title="Delete"
-              onClick={() => setDeleting(row)}
-            >
-              <TrashIcon size={15} />
-            </button>
-          </>
-        )}
       />
 
 

@@ -54,6 +54,10 @@ export default function KamdhenuMaterialsPage() {
     to: to || undefined,
   };
   const activeFilterCount = [categoryFilter, from, to].filter(Boolean).length;
+  // Is the list actually narrowed right now? Decides whether "Delete all
+  // (results only)" is a distinct action or just "Delete all" in disguise.
+  const hasNarrowing = Boolean(q) || activeFilterCount > 0;
+
   const clearFilters = () => {
     setCategoryFilter('');
     setFrom('');
@@ -288,7 +292,12 @@ export default function KamdhenuMaterialsPage() {
   const runBulkDelete = async () => {
     setBulkBusy(true);
     try {
-      const payload = bulkTarget === 'all' ? { all: true } : { ids: [...selected] };
+      const payload =
+        bulkTarget === 'all'
+          ? { all: true }
+          : bulkTarget === 'results'
+            ? { filters: { q: q || undefined, ...filterParams } }
+            : { ids: [...selected] };
       const res = await kamdhenuApi.materials.bulkDelete(payload);
       setSelected(new Set());
       setBulkTarget(null);
@@ -428,15 +437,44 @@ export default function KamdhenuMaterialsPage() {
       deleteAction={
         tab === 'materials'
           ? {
-              // One button, two meanings, and the label says which: with rows
-              // ticked it deletes those, otherwise it clears the master. The
-              // confirm dialog spells out the target either way, so the shorter
-              // label cannot mislead.
-              label: selected.size ? `Delete (${selected.size})` : 'Delete All',
-              onClick: () => setBulkTarget(selected.size ? 'selected' : 'all'),
-              // Badges the mobile header's trash icon.
+              label: 'Delete',
               count: selected.size,
               disabled: !total && !selected.size,
+              // Each option states the count it would remove: the three differ
+              // only in scope, and none of them can be undone.
+              items: [
+                {
+                  label: 'Delete selected',
+                  hint: selected.size || null,
+                  disabled: !selected.size,
+                  danger: true,
+                  onClick: () => setBulkTarget('selected'),
+                },
+                {
+                  // Everything the current search/filters match — resolved on
+                  // the server from the same query the list ran, so it is not
+                  // limited to the page on screen.
+                  //
+                  // Disabled with nothing filtered: the result set is then the
+                  // whole table, making this identical to "Delete all" but
+                  // without saying so. Offering both is how a mis-click becomes
+                  // a mass delete the user thought they had scoped.
+                  label: 'Delete all (Results only)',
+                  hint: total ?? null,
+                  disabled: !total || !hasNarrowing,
+                  danger: true,
+                  onClick: () => setBulkTarget('results'),
+                },
+                {
+                  label: 'Delete all',
+                  disabled: !total,
+                  danger: true,
+                  onClick: () => setBulkTarget('all'),
+                },
+              ],
+              // Mobile has no menu — the header's trash icon keeps the old
+              // single-scope behaviour.
+              onMobileClick: () => setBulkTarget(selected.size ? 'selected' : 'all'),
             }
           : undefined
       }
@@ -473,6 +511,7 @@ export default function KamdhenuMaterialsPage() {
 
       {tab === 'categories' && (
         <KamdhenuDataTable
+          onRowClick={openCatEdit}
           columns={categoryColumns}
           rows={categories}
           loading={false}
@@ -480,26 +519,14 @@ export default function KamdhenuMaterialsPage() {
           totalPages={1}
           onPageChange={() => {}}
           emptyText="No categories yet — add the first one."
-          actions={(c) => (
-            <>
-              <button type="button" className="icon-btn" title="Edit" onClick={() => openCatEdit(c)}>
-                <EditIcon size={15} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn icon-btn--danger"
-                title="Delete"
-                onClick={() => setCategoryDeleting(c)}
-              >
-                <TrashIcon size={15} />
-              </button>
-            </>
-          )}
         />
       )}
 
       {tab === 'materials' && (
       <KamdhenuDataTable
+        // With the row's action icons gone, the row itself opens the record —
+        // this modal is the detail view; materials have no detail route.
+        onRowClick={openEdit}
         columns={columns}
         rows={rows}
         loading={loading}
@@ -512,21 +539,6 @@ export default function KamdhenuMaterialsPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search materials…"
         emptyText="No materials yet — add the first one."
-        actions={(row) => (
-          <>
-            <button type="button" className="icon-btn" title="Edit" onClick={() => openEdit(row)}>
-              <EditIcon size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn--danger"
-              title="Delete"
-              onClick={() => setDeleting(row)}
-            >
-              <TrashIcon size={15} />
-            </button>
-          </>
-        )}
       />
       )}
 
@@ -563,11 +575,19 @@ export default function KamdhenuMaterialsPage() {
 
       <KamdhenuConfirmDialog
         open={!!bulkTarget}
-        title={bulkTarget === 'all' ? 'Delete every material?' : `Delete ${selected.size} material(s)?`}
+        title={
+          bulkTarget === 'all'
+            ? 'Delete every material?'
+            : bulkTarget === 'results'
+              ? `Delete all ${total ?? 0} matching material(s)?`
+              : `Delete ${selected.size} material(s)?`
+        }
         message={
           bulkTarget === 'all'
-            ? 'Every material in the master will be removed. Any still referenced by a voucher or job work is kept and reported.'
-            : 'The selected materials will be removed. Any still referenced by a voucher or job work is kept and reported.'
+            ? 'Every material in the master will be removed, including any hidden by your current filters. Anything still referenced by a voucher or job work is kept and reported.'
+            : bulkTarget === 'results'
+              ? 'Every material matching your current search and filters will be removed. Anything still referenced by a voucher or job work is kept and reported.'
+              : 'The selected materials will be removed. Anything still referenced by a voucher or job work is kept and reported.'
         }
         confirmLabel="Delete"
         danger
@@ -577,6 +597,14 @@ export default function KamdhenuMaterialsPage() {
       />
 
       <KamdhenuFormModal
+        onDelete={
+          catModal?.category
+            ? () => {
+                setCategoryDeleting(catModal.category);
+                setCatModal(null);
+              }
+            : undefined
+        }
         title={catModal?.category ? 'Edit Category' : 'Add Category'}
         open={!!catModal}
         onClose={() => setCatModal(null)}
@@ -597,6 +625,14 @@ export default function KamdhenuMaterialsPage() {
       </KamdhenuFormModal>
 
       <KamdhenuFormModal
+        onDelete={
+          modal?.material
+            ? () => {
+                setDeleting(modal.material);
+                setModal(null);
+              }
+            : undefined
+        }
         title={modal?.material ? 'Edit Material' : 'Add Material'}
         open={!!modal}
         onClose={() => setModal(null)}

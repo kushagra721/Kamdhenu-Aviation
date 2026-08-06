@@ -284,28 +284,7 @@ export default function KamdhenuJobWorkListPage() {
         // Delete moves there too (a destructive action next to a tap target on
         // a scrolling list is asking for accidents).
         mobileColumns={['jwNumber', 'workDate', 'siteName', 'equipmentName', 'status']}
-        hideActionsOnMobile
         onRowClick={(row) => navigate(`/kamdhenu/job-works/${row.id}`)}
-        actions={(row) => (
-          <>
-            <button
-              type="button"
-              className="icon-btn"
-              title="View"
-              onClick={() => navigate(`/kamdhenu/job-works/${row.id}`)}
-            >
-              <EyeIcon size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn--danger"
-              title="Delete"
-              onClick={() => setDeleting(row)}
-            >
-              <TrashIcon size={15} />
-            </button>
-          </>
-        )}
       />
 
       <KamdhenuConfirmDialog

@@ -12743,3 +12743,65 @@ a.btn {
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+/* --- Toolbar menu button (Delete's scope options; mirrors Export) --------- */
+.kerp-menubtn { position: relative; }
+
+.kerp-menubtn__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.kerp-menubtn__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 31;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+}
+
+.kerp-menubtn__menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--text, #0f172a);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kerp-menubtn__menu button:hover:not(:disabled) { background: var(--surface-2, #f1f5f9); }
+.kerp-menubtn__menu button:disabled { opacity: 0.4; cursor: not-allowed; }
+.kerp-menubtn__menu button.is-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.1);
+  color: #b91c1c;
+}
+
+/* The count each option would act on. */
+.kerp-menubtn__hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted, #64748b);
+}
+
+/* Delete sits on the left of a form's footer, away from Cancel/Save, so a
+   destructive action is never adjacent to the one the user meant to press. */
+.kerp-form__delete { margin-right: auto; }

@@ -3,6 +3,7 @@ import { useKerpIsMobile } from './KamdhenuDataTable.jsx';
 import KamdhenuHeaderActions from './KamdhenuHeaderActions.jsx';
 import KamdhenuFilterDrawer from './KamdhenuFilterDrawer.jsx';
 import KamdhenuExportButtons from './KamdhenuExportButtons.jsx';
+import KamdhenuMenuButton from './KamdhenuMenuButton.jsx';
 import KamdhenuFab from './KamdhenuFab.jsx';
 import { PlusIcon, FilterIcon, UploadIcon, TrashIcon } from '../../components/icons.jsx';
 
@@ -44,7 +45,11 @@ export default function KamdhenuListPage({
    *  order — a page handing over its own buttons would put them wherever it
    *  liked and the row would drift page to page. */
   importAction, // { onClick, label? }
-  deleteAction, // { onClick, label?, disabled? }
+  /** Either a single action (`{ onClick }`) or a menu of scopes
+   *  (`{ items: [...] }`) — Delete selected / Delete all (results only) /
+   *  Delete all. The three differ only in scope and the wrong one cannot be
+   *  undone, so each carries the count it would act on. */
+  deleteAction, // { onClick?, items?, label?, disabled?, count? }
   count, // total matching records, from the server's pagination block
   countLabel = 'Records',
   beforeFilters, // e.g. stat cards that sit between the heading and the filters
@@ -92,16 +97,25 @@ export default function KamdhenuListPage({
                 </button>
               )}
               {exportConfig && <KamdhenuExportButtons {...exportConfig} compact />}
-              {deleteAction && (
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm kerp-actions__danger"
-                  onClick={deleteAction.onClick}
-                  disabled={deleteAction.disabled}
-                >
-                  <TrashIcon size={15} /> {deleteAction.label || 'Delete'}
-                </button>
-              )}
+              {deleteAction &&
+                (deleteAction.items ? (
+                  <KamdhenuMenuButton
+                    label={deleteAction.label || 'Delete'}
+                    Icon={TrashIcon}
+                    items={deleteAction.items}
+                    disabled={deleteAction.disabled}
+                    className="kerp-actions__danger"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm kerp-actions__danger"
+                    onClick={deleteAction.onClick}
+                    disabled={deleteAction.disabled}
+                  >
+                    <TrashIcon size={15} /> {deleteAction.label || 'Delete'}
+                  </button>
+                ))}
               {filters && (
                 <button type="button" className="btn btn--ghost btn--sm" onClick={() => setFiltersOpen(true)}>
                   <FilterIcon size={15} /> Filter
@@ -131,7 +145,7 @@ export default function KamdhenuListPage({
             searchPlaceholder={searchPlaceholder}
             onOpenFilters={filters ? () => setFiltersOpen(true) : undefined}
             filterCount={filterCount}
-            onDelete={deleteAction?.onClick}
+            onDelete={deleteAction?.onClick || deleteAction?.onMobileClick}
             deleteCount={deleteAction?.count || 0}
             deleteDisabled={deleteAction?.disabled}
           />

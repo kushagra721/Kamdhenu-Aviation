@@ -230,6 +230,10 @@ export default function KamdhenuSitesPage() {
       }}
     >
       <KamdhenuDataTable
+        // With the row's action icons gone, the row itself opens the record.
+        // This modal IS the detail view for these masters — there is no
+        // detail route for them.
+        onRowClick={openEdit}
         columns={columns}
         rows={rows}
         loading={loading}
@@ -240,24 +244,10 @@ export default function KamdhenuSitesPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search sites…"
         emptyText="No sites yet — add the first one."
-        actions={(row) => (
-          <>
-            <button type="button" className="icon-btn" title="Edit" onClick={() => openEdit(row)}>
-              <EditIcon size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn--danger"
-              title="Delete"
-              onClick={() => setDeleting(row)}
-            >
-              <TrashIcon size={15} />
-            </button>
-          </>
-        )}
       />
 
       <KamdhenuFormModal
+        onDelete={modal?.site ? () => { setDeleting(modal.site); setModal(null); } : undefined}
         title={modal?.site ? 'Edit Site' : 'Add Site'}
         open={!!modal}
         onClose={() => setModal(null)}
