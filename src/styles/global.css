@@ -12157,3 +12157,589 @@ a.btn {
 /* Approver capture on Mark As Done: photo above the name it was labelled with. */
 .kerp-approver { display: flex; align-items: center; gap: 8px; }
 .kerp-approver__name { font-size: 13px; font-weight: 600; }
+
+/* ===========================================================================
+   Import wizard (`KamdhenuImportWizard`) — Upload → Validate → Import.
+   Also defines `.kerp-alert`, which several kerp pages already referenced
+   without it ever having been written.
+   =========================================================================== */
+
+.kerp-alert {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  margin-bottom: 14px;
+}
+
+.kerp-alert--error {
+  background: rgba(239, 68, 68, 0.1);
+  color: #b91c1c;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.kimp__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+}
+
+.kimp {
+  width: min(920px, 100%);
+  background: #f8fafc;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -20px rgba(15, 23, 42, 0.4);
+}
+
+.kimp__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+
+.kimp__title { font-size: 16px; font-weight: 700; margin: 0; }
+
+.kimp__close {
+  border: 0;
+  background: none;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--muted, #64748b);
+}
+.kimp__close:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* --- Stepper --- */
+.kimp__steps {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 18px 24px;
+  background: #fff;
+}
+
+.kimp__step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  color: var(--muted, #94a3b8);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.kimp__step:last-child { flex: 0 0 auto; }
+
+.kimp__step-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #64748b;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.kimp__step.is-active .kimp__step-dot { background: #0f172a; color: #fff; }
+.kimp__step.is-active .kimp__step-label { color: #0f172a; }
+.kimp__step.is-done .kimp__step-dot { background: #10b981; color: #fff; }
+.kimp__step.is-done .kimp__step-label { color: #10b981; }
+
+/* The connector belongs to the step on its left, so it turns green exactly
+   when that step completes rather than when the next one starts. */
+.kimp__step-line {
+  flex: 1;
+  height: 2px;
+  background: #e2e8f0;
+  margin: 0 12px;
+}
+.kimp__step.is-done .kimp__step-line { background: #10b981; }
+
+.kimp__body { padding: 22px 24px 26px; }
+
+.kimp__h { font-size: 16px; font-weight: 700; margin: 0 0 4px; }
+.kimp__sub { font-size: 13px; color: var(--muted, #64748b); margin: 0 0 16px; }
+
+.kimp__row-between {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kimp__link {
+  border: 0;
+  background: none;
+  color: var(--muted, #64748b);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.kimp__link:hover { color: #0f172a; }
+
+/* --- Step 1: dropzone --- */
+.kimp__drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 46px 20px;
+  border: 2px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.kimp__drop:hover { border-color: #10b981; background: rgba(16, 185, 129, 0.03); }
+.kimp__drop:disabled { cursor: wait; opacity: 0.7; }
+
+.kimp__drop-icon { font-size: 40px; color: #cbd5e1; line-height: 1; }
+.kimp__drop-title { font-size: 15px; font-weight: 700; color: #0f172a; }
+.kimp__drop-note { font-size: 12.5px; color: var(--muted, #94a3b8); }
+
+.kimp__file,
+.kimp__template {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+.kimp__file {
+  background: rgba(16, 185, 129, 0.07);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.kimp__template { background: #fff; border: 1px solid var(--border); margin-top: 16px; }
+
+.kimp__file-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.15);
+  color: #059669;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.kimp__file-meta { flex: 1; min-width: 0; }
+.kimp__file-name { font-size: 14px; font-weight: 700; color: #0f172a; word-break: break-all; }
+.kimp__file-rows { font-size: 12.5px; color: var(--muted, #64748b); }
+
+.kimp__file-clear {
+  border: 0;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--muted, #64748b);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.kimp__download {
+  flex-shrink: 0;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 9px;
+  background: #059669;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kimp__download:hover { background: #047857; }
+
+/* --- Buttons --- */
+.kimp__primary,
+.kimp__secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 6px;
+}
+
+.kimp__primary { background: #059669; color: #fff; }
+.kimp__primary:hover { background: #047857; }
+.kimp__primary:disabled { background: #cbd5e1; cursor: not-allowed; }
+.kimp__primary--dark { background: #0f172a; }
+.kimp__primary--dark:hover { background: #1e293b; }
+
+.kimp__secondary { background: #fff; color: #0f172a; border: 1px solid var(--border); }
+.kimp__secondary:hover { background: #f1f5f9; }
+
+.kimp__actions { display: flex; gap: 12px; margin-top: 14px; }
+.kimp__actions .kimp__primary,
+.kimp__actions .kimp__secondary { margin-top: 0; }
+
+/* --- Stat cards --- */
+.kimp__stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.kimp__stats--2 { grid-template-columns: repeat(2, 1fr); }
+.kimp__stats--4 { grid-template-columns: repeat(4, 1fr); margin: 14px 0 0; }
+
+.kimp__stat {
+  padding: 16px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  text-align: center;
+}
+.kimp__stat--ok { background: rgba(16, 185, 129, 0.09); }
+.kimp__stat--bad { background: rgba(239, 68, 68, 0.09); }
+.kimp__stat--wait { background: rgba(245, 158, 11, 0.1); }
+
+.kimp__stat-value { font-size: 26px; font-weight: 700; color: #0f172a; line-height: 1.2; }
+.kimp__stat--ok .kimp__stat-value { color: #047857; }
+.kimp__stat--bad .kimp__stat-value { color: #b91c1c; }
+.kimp__stat--wait .kimp__stat-value { color: #b45309; }
+
+.kimp__stat-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted, #64748b);
+  margin-top: 4px;
+}
+.kimp__stat-label--top { margin: 0 0 6px; letter-spacing: 0; font-size: 12.5px; text-align: left; }
+.kimp__stat-note { font-size: 12px; color: var(--muted, #64748b); margin-top: 4px; }
+
+.kimp__stats--2 .kimp__stat { text-align: left; }
+
+/* --- Progress bar --- */
+.kimp__bar {
+  height: 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.kimp__bar-fill {
+  display: block;
+  height: 100%;
+  background: #10b981;
+  border-radius: 999px;
+  /* Animated so a batch landing reads as motion rather than a jump — the whole
+     point of showing progress on a long import. */
+  transition: width 0.3s ease;
+}
+
+.kimp__ready {
+  display: block;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.09);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  color: #047857;
+  font-size: 14.5px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.kimp__ready--warn {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.3);
+  color: #b45309;
+}
+.kimp__ready-sub { font-weight: 500; font-size: 13px; margin-top: 3px; }
+
+/* --- Panels + batch size --- */
+.kimp__panel {
+  padding: 18px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
+.kimp__panel-title { font-size: 15px; font-weight: 700; color: #0f172a; }
+.kimp__panel-value { font-size: 22px; font-weight: 700; color: #0f172a; }
+
+.kimp__range { width: 100%; margin: 14px 0 4px; accent-color: #10b981; }
+
+.kimp__range-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted, #64748b);
+  margin-bottom: 12px;
+}
+
+.kimp__chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+.kimp__chip {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: pointer;
+}
+.kimp__chip:hover { border-color: #10b981; }
+.kimp__chip.is-active { background: #059669; border-color: #059669; color: #fff; }
+
+/* --- Error list --- */
+.kimp__errors {
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.05);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.kimp__errors-head { font-size: 13.5px; font-weight: 700; color: #b91c1c; margin-bottom: 8px; }
+
+.kimp__errors-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* Capped rather than unbounded: a file where every row is wrong would
+     otherwise push the action buttons off the bottom of the dialog. */
+  max-height: 190px;
+  overflow-y: auto;
+  font-size: 12.5px;
+  color: #7f1d1d;
+}
+.kimp__errors-list li { padding: 3px 0; }
+.kimp__errors-more { font-size: 12px; color: #b91c1c; margin-top: 6px; }
+
+@media (max-width: 720px) {
+  .kimp__backdrop { padding: 0; }
+  .kimp { width: 100%; border-radius: 0; min-height: 100dvh; }
+  .kimp__steps { padding: 14px 12px; }
+  /* The step labels are the first thing to go at 360px — the numbered dots and
+     the heading below already say where you are. */
+  .kimp__step-label { display: none; }
+  .kimp__step-line { margin: 0 8px; }
+  .kimp__body { padding: 16px 12px 22px; }
+  .kimp__stats,
+  .kimp__stats--4 { grid-template-columns: repeat(2, 1fr); }
+  .kimp__chips { grid-template-columns: repeat(2, 1fr); }
+  .kimp__actions { flex-direction: column; }
+}
+
+/* --- Bulk selection: toolbar + row checkboxes ---------------------------- */
+
+/* Rendered only while something is selected, so the table is not permanently
+   topped by a disabled toolbar. */
+.kerp-bulkbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.22);
+}
+
+.kerp-bulkbar__count {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-right: auto;
+}
+
+.kerp-check {
+  width: 16px;
+  height: 16px;
+  accent-color: #6366f1;
+  cursor: pointer;
+}
+
+/* Narrow, and never the column that grows when the table is squeezed. */
+.kerp-table__check-head,
+.kerp-table__check-cell {
+  width: 40px;
+  text-align: center;
+}
+
+/* --- Unified action row: Add · Import · Export · Delete · Filter ---------- */
+
+/* One row at the top right of a list page. These controls used to sit in three
+   different places, so the eye had to hunt for the one it wanted. */
+.kerp-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+/* Danger is stated on hover rather than at rest: a permanently red Delete in a
+   row of five buttons pulls the eye to the one action nobody is looking for. */
+.kerp-actions__danger:hover:not(:disabled) {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #b91c1c;
+}
+
+/* --- Compact export (single button + menu) -------------------------------- */
+
+.kerp-export--compact {
+  position: relative;
+}
+
+.kerp-export__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.kerp-export__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 31;
+  min-width: 160px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+}
+
+.kerp-export__menu button {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--text, #0f172a);
+  cursor: pointer;
+}
+
+.kerp-export__menu button:hover {
+  background: var(--surface-2, #f1f5f9);
+}
+
+/* --- Refused-action dialog ------------------------------------------------ */
+
+.kerp-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
+
+.kerp-result--error {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.22);
+}
+
+.kerp-result--warning {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+}
+
+.kerp-result__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1;
+  color: #fff;
+}
+
+.kerp-result--error .kerp-result__icon { background: #dc2626; }
+.kerp-result--warning .kerp-result__icon { background: #d97706; }
+
+.kerp-result__message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text, #0f172a);
+}
+
+.kerp-result__items {
+  margin-top: 12px;
+}
+
+.kerp-result__items-head {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted, #64748b);
+  margin-bottom: 6px;
+}
+
+/* Capped: a "delete all" refused on 200 rows would otherwise push the OK
+   button past the bottom of the dialog. */
+.kerp-result__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.kerp-result__list li {
+  padding: 8px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+
+.kerp-result__list li:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  /* The action row is desktop-only — mobile keeps the FAB for Add and the
+     header icons for search/filter, and Export sits below the head. */
+  .kerp-actions {
+    display: none;
+  }
+}
+
+/* The header's delete icon when there is nothing it could act on. Kept visible
+   rather than removed so the header's icon row does not reflow as rows are
+   ticked and unticked. */
+.kerp-hdr-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

@@ -225,6 +225,14 @@ export const DownloadIcon = ({ size, ...p }) => (
   </svg>
 );
 
+/** Download's mirror — the arrow points INTO the system, for Import. */
+export const UploadIcon = ({ size, ...p }) => (
+  <svg {...base(size)} {...p}>
+    <path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5" />
+    <path d="M4 19h16" />
+  </svg>
+);
+
 /** Used for the "View" action beside a document's "Download". */
 export const EyeIcon = ({ size, ...p }) => (
   <svg {...base(size)} {...p}>

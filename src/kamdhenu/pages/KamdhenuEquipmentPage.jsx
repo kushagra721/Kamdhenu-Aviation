@@ -2,6 +2,8 @@ import { useEffect, useState, useRef} from 'react';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
+import KamdhenuImportWizard from '../components/KamdhenuImportWizard.jsx';
+import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
 import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
@@ -9,6 +11,11 @@ import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
+
+/** Equipment is just a work-type name, so the sheet is a single column. */
+const IMPORT_SPEC = [
+  { key: 'equipmentName', label: 'Equipment Name', example: 'Painting', aliases: ['name', 'work type', 'equipment'] },
+];
 
 const EXPORT_COLUMNS = [
   { key: 'equipmentName', label: 'Name' },
@@ -27,6 +34,15 @@ export default function KamdhenuEquipmentPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(null);
   const [search, setSearch] = useState('');
+  // Bulk selection + import — mirrors the Material Master page exactly, so the
+  // two behave identically for the same gestures.
+  const [selected, setSelected] = useState(new Set());
+  const [importOpen, setImportOpen] = useState(false);
+  const [bulkTarget, setBulkTarget] = useState(null); // 'selected' | 'all'
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // Refused deletes get a dialog with the reason, not a toast — see
+  // `KamdhenuResultDialog`.
+  const [failure, setFailure] = useState(null);
   const [q, setQ] = useState('');
 
   const [from, setFrom] = useState('');
@@ -127,11 +143,50 @@ export default function KamdhenuEquipmentPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(err.message || 'Could not delete the equipment');
+      setDeleting(null);
+      setFailure({
+        title: 'Equipment not deleted',
+        message: err.message || 'Could not delete the equipment.',
+      });
     } finally {
       setDeleteBusy(false);
     }
   };
+
+  const runBulkDelete = async () => {
+    setBulkBusy(true);
+    try {
+      const payload = bulkTarget === 'all' ? { all: true } : { ids: [...selected] };
+      const res = await kamdhenuApi.equipment.bulkDelete(payload);
+      setSelected(new Set());
+      setBulkTarget(null);
+      setPage(1);
+      load();
+      if (res.blocked > 0) {
+        setFailure({
+          title: 'Some rows were kept',
+          message: `${res.deleted} deleted. ${res.blocked} could not be removed because they are used on work orders or job works.`,
+          items: res.blockedNames || [],
+          tone: 'warning',
+        });
+      } else {
+        toast.success(res.message || 'Deleted');
+      }
+    } catch (err) {
+      setBulkTarget(null);
+      setFailure({ title: 'Nothing was deleted', message: err.message || 'Could not delete.' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const importBatch = (batch, batchSize) =>
+    kamdhenuApi.equipment.importRows({ rows: batch, batchSize });
+
+  /** Equipment names are not unique in the schema, so a repeat is allowed — a
+   *  blank name is the only rejection, since it could never be picked in a
+   *  form and could not be found again to remove. */
+  const validateEquipmentRow = (row) => (row.equipmentName ? null : 'Equipment name is required');
 
   const columns = [
     {
@@ -187,11 +242,30 @@ export default function KamdhenuEquipmentPage() {
         columns: EXPORT_COLUMNS,
         fetchRows: async () => (await kamdhenuApi.equipment.listAll({ q, ...filterParams })).equipment || [],
       }}
+      importAction={{ onClick: () => setImportOpen(true) }}
+      deleteAction={{
+        label: selected.size ? `Delete (${selected.size})` : 'Delete All',
+        onClick: () => setBulkTarget(selected.size ? 'selected' : 'all'),
+        // Badges the mobile header's trash icon.
+        count: selected.size,
+        disabled: !total && !selected.size,
+      }}
     >
+      {selected.size > 0 && (
+        <div className="kerp-bulkbar">
+          <span className="kerp-bulkbar__count">{selected.size} selected</span>
+          <button type="button" className="btn btn--sm btn--ghost" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </button>
+        </div>
+      )}
+
       <KamdhenuDataTable
         columns={columns}
         rows={rows}
         loading={loading}
+        selectedIds={selected}
+        onSelectionChange={setSelected}
         page={page}
         totalPages={totalPages}
         onPageChange={setPage}
@@ -214,6 +288,44 @@ export default function KamdhenuEquipmentPage() {
             </button>
           </>
         )}
+      />
+
+      <KamdhenuImportWizard
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Import Equipment"
+        spec={IMPORT_SPEC}
+        validateRow={validateEquipmentRow}
+        onImportBatch={importBatch}
+        templateFileName="equipment-import-template.xlsx"
+        onDone={() => {
+          setPage(1);
+          load();
+        }}
+      />
+
+      <KamdhenuResultDialog
+        open={!!failure}
+        title={failure?.title}
+        message={failure?.message}
+        items={failure?.items}
+        tone={failure?.tone}
+        onClose={() => setFailure(null)}
+      />
+
+      <KamdhenuConfirmDialog
+        open={!!bulkTarget}
+        title={bulkTarget === 'all' ? 'Delete every equipment?' : `Delete ${selected.size} equipment?`}
+        message={
+          bulkTarget === 'all'
+            ? 'Every work type will be removed. Any still used by a work order or job work is kept and reported.'
+            : 'The selected work types will be removed. Any still used by a work order or job work is kept and reported.'
+        }
+        confirmLabel="Delete"
+        danger
+        busy={bulkBusy}
+        onClose={() => setBulkTarget(null)}
+        onConfirm={runBulkDelete}
       />
 
       <KamdhenuFormModal

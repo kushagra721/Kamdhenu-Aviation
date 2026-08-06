@@ -4,7 +4,7 @@ import KamdhenuHeaderActions from './KamdhenuHeaderActions.jsx';
 import KamdhenuFilterDrawer from './KamdhenuFilterDrawer.jsx';
 import KamdhenuExportButtons from './KamdhenuExportButtons.jsx';
 import KamdhenuFab from './KamdhenuFab.jsx';
-import { PlusIcon, FilterIcon } from '../../components/icons.jsx';
+import { PlusIcon, FilterIcon, UploadIcon, TrashIcon } from '../../components/icons.jsx';
 
 /**
  * The chrome every list page in the portal wears: heading, a create action,
@@ -39,6 +39,12 @@ export default function KamdhenuListPage({
    *  record, not just the page on screen. */
   exportConfig,
   headExtra, // anything else that belongs beside the title
+  /** Import / Delete, rendered into the same top-right row as Add, Export and
+   *  Filter. Passed as descriptors rather than JSX so the shell controls the
+   *  order — a page handing over its own buttons would put them wherever it
+   *  liked and the row would drift page to page. */
+  importAction, // { onClick, label? }
+  deleteAction, // { onClick, label?, disabled? }
   count, // total matching records, from the server's pagination block
   countLabel = 'Records',
   beforeFilters, // e.g. stat cards that sit between the heading and the filters
@@ -47,6 +53,7 @@ export default function KamdhenuListPage({
 }) {
   const isMobile = useKerpIsMobile();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const hasToolbar = Boolean(create || importAction || deleteAction || exportConfig || filters);
 
   return (
     <div className="page">
@@ -55,6 +62,11 @@ export default function KamdhenuListPage({
           empty, still holding its margin. That was the blank strip at the top
           of every list. Skip the row entirely unless something in it is
           actually visible (Stock's Export buttons are, so it keeps its head). */}
+      {/* `hasToolbar` deliberately does NOT force this row on mobile: the action
+          row is desktop-only (`.kerp-actions` is display:none there) and the
+          heading text is hidden by the shared page CSS, so including it would
+          render an empty row still holding its margin — the blank strip at the
+          top of every list that this condition exists to prevent. */}
       {(!isMobile || headExtra) && (
         <div className="page__head page__head--row">
           <div className="page__head-text">
@@ -62,10 +74,41 @@ export default function KamdhenuListPage({
             {subtitle && <p className="page__subtitle">{subtitle}</p>}
           </div>
           {headExtra}
-          {create && (
-            <button type="button" className="btn btn--sm hide-on-mobile" onClick={create.onClick}>
-              {create.Icon ? <create.Icon size={15} /> : <PlusIcon size={15} />} {create.label}
-            </button>
+          {/* ONE row for every action on the page — Add, Import, Export, Delete,
+              Filter — at the top right. They used to be scattered across three
+              places (create beside the title, Import/Delete in `headExtra`,
+              Filter and Export in a strip below the count), which meant the eye
+              had to hunt for the control it wanted. */}
+          {hasToolbar && (
+            <div className="kerp-actions hide-on-mobile">
+              {create && (
+                <button type="button" className="btn btn--sm" onClick={create.onClick}>
+                  {create.Icon ? <create.Icon size={15} /> : <PlusIcon size={15} />} {create.label}
+                </button>
+              )}
+              {importAction && (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={importAction.onClick}>
+                  <UploadIcon size={15} /> {importAction.label || 'Import'}
+                </button>
+              )}
+              {exportConfig && <KamdhenuExportButtons {...exportConfig} compact />}
+              {deleteAction && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm kerp-actions__danger"
+                  onClick={deleteAction.onClick}
+                  disabled={deleteAction.disabled}
+                >
+                  <TrashIcon size={15} /> {deleteAction.label || 'Delete'}
+                </button>
+              )}
+              {filters && (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setFiltersOpen(true)}>
+                  <FilterIcon size={15} /> Filter
+                  {filterCount > 0 && <span className="kerp-filter-btn__count">{filterCount}</span>}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -88,6 +131,9 @@ export default function KamdhenuListPage({
             searchPlaceholder={searchPlaceholder}
             onOpenFilters={filters ? () => setFiltersOpen(true) : undefined}
             filterCount={filterCount}
+            onDelete={deleteAction?.onClick}
+            deleteCount={deleteAction?.count || 0}
+            deleteDisabled={deleteAction?.disabled}
           />
           {create && (
             <KamdhenuFab onClick={create.onClick} label={create.label} Icon={create.Icon} />
@@ -97,20 +143,17 @@ export default function KamdhenuListPage({
 
       {beforeFilters}
 
-      {/* Filters button + export, above the table on every breakpoint. The
-          button is hidden on mobile, where the shared header already carries a
-          filter icon — two entry points to the same drawer on a 360px screen is
-          just clutter. Export stays visible on both. */}
-      {(filters || exportConfig) && (
+      {/* Mobile keeps Import and Export below the head: the shared header
+          carries search, filters and delete as icons, and the desktop action
+          row is hidden here — so without this strip there would be no way to
+          import or export from a phone at all. Delete is the one that goes to
+          the header instead, because it acts on the ticked rows and belongs
+          beside the other row-level controls. */}
+      {isMobile && (exportConfig || importAction) && (
         <div className="kerp-list-toolbar">
-          {filters && (
-            <button
-              type="button"
-              className="btn btn--ghost btn--sm hide-on-mobile"
-              onClick={() => setFiltersOpen(true)}
-            >
-              <FilterIcon size={15} /> Filters
-              {filterCount > 0 && <span className="kerp-filter-btn__count">{filterCount}</span>}
+          {importAction && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={importAction.onClick}>
+              <UploadIcon size={15} /> {importAction.label || 'Import'}
             </button>
           )}
           {exportConfig && <KamdhenuExportButtons {...exportConfig} />}

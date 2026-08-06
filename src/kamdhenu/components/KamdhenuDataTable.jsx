@@ -48,8 +48,36 @@ export default function KamdhenuDataTable({
   mobileColumns,
   hideActionsOnMobile = false,
   emptyText = 'Nothing here yet.',
+  /** Row selection for bulk actions. Opt-in: a page that passes no
+   *  `onSelectionChange` renders exactly as it did before. `selectedIds` is a
+   *  Set, so membership tests stay O(1) on a 1,000-row page. */
+  selectedIds,
+  onSelectionChange,
 }) {
-  const colCount = columns.length + (actions ? 1 : 0);
+  const selectable = typeof onSelectionChange === 'function';
+  const selected = selectedIds || new Set();
+  const colCount = columns.length + (actions ? 1 : 0) + (selectable ? 1 : 0);
+
+  // "Select all" applies to the rows ON SCREEN, not to every row matching the
+  // filters — the checkbox is in the header of this page's table, so claiming
+  // otherwise would be a lie. Clearing the whole selection is what the separate
+  // "Delete all" action is for.
+  const pageIds = rows.map((r) => r.id);
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+
+  const toggleRow = (id) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onSelectionChange(next);
+  };
+
+  const toggleAllOnPage = () => {
+    const next = new Set(selected);
+    if (allOnPageSelected) pageIds.forEach((id) => next.delete(id));
+    else pageIds.forEach((id) => next.add(id));
+    onSelectionChange(next);
+  };
   const isMobile = useKerpIsMobile();
 
   // Keep the caller's declared order rather than the order of `mobileColumns`,
@@ -81,6 +109,18 @@ export default function KamdhenuDataTable({
             className={`kerp-card ${onRowClick ? 'kerp-card--click' : ''}`}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
           >
+            {selectable && (
+              <div className="kerp-card__row" onClick={(e) => e.stopPropagation()}>
+                <span className="kerp-card__label">Select</span>
+                <input
+                  type="checkbox"
+                  className="kerp-check"
+                  checked={selected.has(row.id)}
+                  onChange={() => toggleRow(row.id)}
+                  aria-label="Select row"
+                />
+              </div>
+            )}
             {cardColumns.map((c) => (
               <div key={c.key} className="kerp-card__row">
                 <span className="kerp-card__label">{c.label}</span>
@@ -102,6 +142,17 @@ export default function KamdhenuDataTable({
       <table className="task-table kerp-table__table">
         <thead>
           <tr>
+            {selectable && (
+              <th className="kerp-table__check-head">
+                <input
+                  type="checkbox"
+                  className="kerp-check"
+                  checked={allOnPageSelected}
+                  onChange={toggleAllOnPage}
+                  aria-label="Select all rows on this page"
+                />
+              </th>
+            )}
             {columns.map((c) => (
               <th key={c.key}>{c.label}</th>
             ))}
@@ -132,6 +183,17 @@ export default function KamdhenuDataTable({
                 className={onRowClick ? '' : 'kerp-table__row--static'}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
+                {selectable && (
+                  <td className="kerp-table__check-cell" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      className="kerp-check"
+                      checked={selected.has(row.id)}
+                      onChange={() => toggleRow(row.id)}
+                      aria-label="Select row"
+                    />
+                  </td>
+                )}
                 {columns.map((c) => (
                   <td key={c.key}>{cellValue(c, row)}</td>
                 ))}

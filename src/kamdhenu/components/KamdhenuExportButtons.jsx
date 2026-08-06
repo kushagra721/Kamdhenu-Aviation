@@ -29,9 +29,15 @@ export default function KamdhenuExportButtons({
   rows,
   fetchRows,
   disabled = false,
+  /** One "Export" button with an Excel/PDF menu instead of two side-by-side
+   *  buttons — for the unified action toolbar, where every other action is a
+   *  single button and two export buttons would unbalance the row. Pages that
+   *  do not opt in keep the original pair. */
+  compact = false,
 }) {
   const toast = useKamdhenuToast();
   const [busy, setBusy] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const run = async (kind) => {
     setBusy(kind);
@@ -52,6 +58,54 @@ export default function KamdhenuExportButtons({
       setBusy('');
     }
   };
+
+  if (compact) {
+    return (
+      <div className="kerp-export kerp-export--compact">
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          disabled={disabled || !!busy}
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          {busy ? <span className="spinner" /> : <DownloadIcon size={15} />} Export
+        </button>
+        {menuOpen && (
+          <>
+            {/* A transparent full-screen layer closes the menu on any outside
+                click without a document listener that would also have to
+                un-register itself. */}
+            <button
+              type="button"
+              className="kerp-export__scrim"
+              aria-label="Close export menu"
+              onClick={() => setMenuOpen(false)}
+            />
+            <div className="kerp-export__menu">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  run('csv');
+                }}
+              >
+                Excel (.csv)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  run('pdf');
+                }}
+              >
+                PDF
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="kerp-export">

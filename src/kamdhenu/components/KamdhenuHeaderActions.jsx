@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SearchIcon, FilterIcon, CloseIcon } from '../../components/icons.jsx';
+import { SearchIcon, FilterIcon, CloseIcon, TrashIcon } from '../../components/icons.jsx';
 
 /**
- * Mobile header actions — a search icon that expands into a full-width input,
- * and a filter icon that opens the page's drawer.
+ * Mobile header actions — search, filter and delete.
  *
  * Rendered into the layout's `#kerp-header-actions` slot with a portal so a
  * list page can publish icons into the shared header without the layout
  * needing to know the page exists. Mobile only: on desktop the pages keep
- * their inline search box and filter bar, so this renders nothing.
+ * their inline search box and the top-right action row, so this renders
+ * nothing.
  *
- * Both props are optional — a page with no filters simply omits `onOpenFilters`
- * and gets only the search icon.
+ * Every prop is optional — a page with no filters simply omits `onOpenFilters`
+ * and gets only the icons it asked for.
+ *
+ * DELETE IS HERE, not in the card list, because the desktop action row is
+ * hidden below 900px and the FAB is already spoken for by Add. Without it a
+ * phone could tick rows and then have no way to act on them — which is exactly
+ * what shipped: a selection bar offering only "Clear selection".
  */
 export default function KamdhenuHeaderActions({
   search,
@@ -20,6 +25,9 @@ export default function KamdhenuHeaderActions({
   searchPlaceholder = 'Search…',
   onOpenFilters,
   filterCount = 0,
+  onDelete,
+  deleteCount = 0,
+  deleteDisabled = false,
 }) {
   const [host, setHost] = useState(null);
   const [open, setOpen] = useState(false);
@@ -50,6 +58,23 @@ export default function KamdhenuHeaderActions({
         <button type="button" className="kerp-hdr-btn" onClick={onOpenFilters} aria-label="Filters">
           <FilterIcon size={18} />
           {filterCount > 0 && <span className="kerp-hdr-btn__dot">{filterCount}</span>}
+        </button>
+      )}
+
+      {/* Badged with the selection count so the icon states what it will act
+          on — with nothing ticked it clears the master, which is the one
+          outcome that must never be a surprise. The confirm dialog names the
+          target either way. */}
+      {onDelete && (
+        <button
+          type="button"
+          className="kerp-hdr-btn kerp-hdr-btn--danger"
+          onClick={onDelete}
+          disabled={deleteDisabled}
+          aria-label={deleteCount ? `Delete ${deleteCount} selected` : 'Delete all'}
+        >
+          <TrashIcon size={18} />
+          {deleteCount > 0 && <span className="kerp-hdr-btn__dot">{deleteCount}</span>}
         </button>
       )}
 

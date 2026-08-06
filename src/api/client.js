@@ -246,6 +246,10 @@ export const kamdhenuApi = {
     create: (payload) => kamdhenuRequest('/equipment', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/equipment/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/equipment/${id}`, { method: 'DELETE' }),
+    // `rows` is one batch, not the whole file — the wizard slices client-side so
+    // it can show progress between batches.
+    importRows: (payload) => kamdhenuRequest('/equipment/import', { method: 'POST', body: payload }),
+    bulkDelete: (payload) => kamdhenuRequest('/equipment/bulk-delete', { method: 'POST', body: payload }),
   },
   members: {
     list: (params, opts) => kamdhenuRequest(`/members${qs(params)}`, opts),
@@ -262,10 +266,13 @@ export const kamdhenuApi = {
     create: (payload) => kamdhenuRequest('/materials', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/materials/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/materials/${id}`, { method: 'DELETE' }),
+    importRows: (payload) => kamdhenuRequest('/materials/import', { method: 'POST', body: payload }),
+    bulkDelete: (payload) => kamdhenuRequest('/materials/bulk-delete', { method: 'POST', body: payload }),
   },
   categories: {
     list: () => kamdhenuRequest('/material-categories'),
     create: (payload) => kamdhenuRequest('/material-categories', { method: 'POST', body: payload }),
+    update: (id, payload) => kamdhenuRequest(`/material-categories/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/material-categories/${id}`, { method: 'DELETE' }),
   },
   purchaseOrders: {

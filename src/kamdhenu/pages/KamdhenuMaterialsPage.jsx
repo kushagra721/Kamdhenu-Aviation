@@ -9,7 +9,17 @@ import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 import Modal from '../../components/Modal.jsx';
+import KamdhenuImportWizard from '../components/KamdhenuImportWizard.jsx';
+import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
+
+/** The spreadsheet columns an import understands. `aliases` cover the wordings
+ *  a hand-edited file is likely to use instead of ours. */
+const IMPORT_SPEC = [
+  { key: 'materialName', label: 'Material Name', example: 'Cement OPC 53', aliases: ['name', 'material'] },
+  { key: 'materialCode', label: 'Material Code', example: 'MAT-001', aliases: ['code', 'sku'] },
+  { key: 'categoryName', label: 'Category', example: 'Cement', aliases: ['category name', 'group'] },
+];
 
 const EXPORT_COLUMNS = [
   { key: 'materialName', label: 'Name' },
@@ -67,10 +77,31 @@ export default function KamdhenuMaterialsPage() {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [categorySaving, setCategorySaving] = useState(false);
 
-  // Category management modal.
+  // Category management modal (kept for the desktop shortcut; the Category
+  // Master tab below is the primary surface).
   const [manageOpen, setManageOpen] = useState(false);
   const [categoryDeleting, setCategoryDeleting] = useState(null);
   const [categoryDeleteBusy, setCategoryDeleteBusy] = useState(false);
+
+  // 'materials' | 'categories' — Category Master is a tab on this page rather
+  // than its own route, because a category only means anything in relation to
+  // the materials filed under it.
+  const [tab, setTab] = useState('materials');
+
+  // Bulk selection + import.
+  const [selected, setSelected] = useState(new Set());
+  const [importOpen, setImportOpen] = useState(false);
+  const [bulkTarget, setBulkTarget] = useState(null); // 'selected' | 'all'
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // A refused delete is shown as a dialog, not a toast — the reason IS the
+  // message, and a toast that scrolls away leaves the user thinking it worked.
+  const [failure, setFailure] = useState(null); // { title, message, items }
+
+  // Category add/edit form (the tab's own).
+  const [catModal, setCatModal] = useState(null); // null | { category? }
+  const [catName, setCatName] = useState('');
+  const [catBusy, setCatBusy] = useState(false);
+  const [catError, setCatError] = useState('');
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -196,7 +227,11 @@ export default function KamdhenuMaterialsPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(err.message || 'Could not delete the material');
+      setDeleting(null);
+      setFailure({
+        title: 'Material not deleted',
+        message: err.message || 'Could not delete the material.',
+      });
     } finally {
       setDeleteBusy(false);
     }
@@ -245,6 +280,99 @@ export default function KamdhenuMaterialsPage() {
     </>
   );
 
+
+  // --- Bulk actions -------------------------------------------------------
+
+  /** Selection is cleared after any list-changing action: keeping ids that may
+   *  no longer exist makes the next bulk action silently target nothing. */
+  const runBulkDelete = async () => {
+    setBulkBusy(true);
+    try {
+      const payload = bulkTarget === 'all' ? { all: true } : { ids: [...selected] };
+      const res = await kamdhenuApi.materials.bulkDelete(payload);
+      setSelected(new Set());
+      setBulkTarget(null);
+      setPage(1);
+      load();
+      if (res.blocked > 0) {
+        // Partly refused. Toasting this as a success (which it used to do) is
+        // how "Deleted 0. 3 kept." flashed green and was read as "done".
+        setFailure({
+          title: 'Some rows were kept',
+          message: `${res.deleted} deleted. ${res.blocked} could not be removed because they are used on vouchers or job works.`,
+          items: res.blockedNames || [],
+          tone: 'warning',
+        });
+      } else {
+        toast.success(res.message || 'Deleted');
+      }
+    } catch (err) {
+      setBulkTarget(null);
+      setFailure({ title: 'Nothing was deleted', message: err.message || 'Could not delete.' });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  /** One batch of the import. The wizard slices the file and calls this per
+   *  batch so it can show progress; the server reports per-row outcomes. */
+  const importBatch = (batch, batchSize) =>
+    kamdhenuApi.materials.importRows({ rows: batch, batchSize });
+
+  /** Duplicate codes are caught here (within the file) and again by the unique
+   *  constraint at import (against rows already stored) — the two catch
+   *  different things and both are needed. */
+  const validateMaterialRow = (row, _i, seen) => {
+    if (!row.materialName) return 'Material name is required';
+    if (!row.materialCode) return 'Material code is required';
+    const code = String(row.materialCode).toLowerCase();
+    if (seen.has(code)) return `Duplicate code "${row.materialCode}" earlier in this file`;
+    seen.add(code);
+    return null;
+  };
+
+  // --- Category master ----------------------------------------------------
+
+  const openCatAdd = () => {
+    setCatName('');
+    setCatError('');
+    setCatModal({});
+  };
+
+  const openCatEdit = (category) => {
+    setCatName(category.name);
+    setCatError('');
+    setCatModal({ category });
+  };
+
+  const saveCategory = async () => {
+    const name = catName.trim();
+    if (!name) {
+      setCatError('Category name is required');
+      return;
+    }
+    setCatBusy(true);
+    setCatError('');
+    try {
+      if (catModal?.category) await kamdhenuApi.categories.update(catModal.category.id, { name });
+      else await kamdhenuApi.categories.create({ name });
+      toast.success(catModal?.category ? 'Category updated' : 'Category added');
+      setCatModal(null);
+      loadCategories();
+      // A rename changes what the materials table shows in its Category column.
+      if (catModal?.category) load();
+    } catch (err) {
+      setCatError(err.message || 'Could not save the category');
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
+  const categoryColumns = [
+    { key: 'name', label: 'Category', render: (c) => <span className="task-table__name">{c.name}</span> },
+    { key: 'materialCount', label: 'Materials', render: (c) => fmtQty(c.materialCount ?? 0) },
+  ];
+
   const columns = [
     {
       key: 'imageUrl',
@@ -269,36 +397,114 @@ export default function KamdhenuMaterialsPage() {
     <KamdhenuListPage
       title="Material Master"
       subtitle="Materials, codes, categories and minimum stock levels."
-      create={{ label: 'Add Material', onClick: openAdd }}
+      create={
+        tab === 'materials'
+          ? { label: 'Add Material', onClick: openAdd }
+          : { label: 'Add Category', onClick: openCatAdd }
+      }
       search={search}
       onSearchChange={(v) => {
         setSearch(v);
         setPage(1);
       }}
       searchPlaceholder="Search materials…"
-      count={total}
-      countLabel="Materials"
-      filters={filters}
-      filterCount={activeFilterCount}
+      count={tab === 'materials' ? total : categories.length}
+      countLabel={tab === 'materials' ? 'Materials' : 'Categories'}
+      filters={tab === 'materials' ? filters : undefined}
+      filterCount={tab === 'materials' ? activeFilterCount : 0}
       onClearFilters={clearFilters}
-      exportConfig={{
-        filename: 'materials',
-        title: 'Material Master',
-        columns: EXPORT_COLUMNS,
-        fetchRows: async () => (await kamdhenuApi.materials.listAll({ q, ...filterParams })).materials || [],
-      }}
-      headExtra={
-        <>
-        <button type="button" className="btn btn--ghost btn--sm hide-on-mobile" onClick={() => setManageOpen(true)}>
-          Manage Categories
-        </button>
-        </>
+      exportConfig={
+        tab === 'materials'
+          ? {
+              filename: 'materials',
+              title: 'Material Master',
+              columns: EXPORT_COLUMNS,
+              fetchRows: async () =>
+                (await kamdhenuApi.materials.listAll({ q, ...filterParams })).materials || [],
+            }
+          : undefined
+      }
+      importAction={tab === 'materials' ? { onClick: () => setImportOpen(true) } : undefined}
+      deleteAction={
+        tab === 'materials'
+          ? {
+              // One button, two meanings, and the label says which: with rows
+              // ticked it deletes those, otherwise it clears the master. The
+              // confirm dialog spells out the target either way, so the shorter
+              // label cannot mislead.
+              label: selected.size ? `Delete (${selected.size})` : 'Delete All',
+              onClick: () => setBulkTarget(selected.size ? 'selected' : 'all'),
+              // Badges the mobile header's trash icon.
+              count: selected.size,
+              disabled: !total && !selected.size,
+            }
+          : undefined
       }
     >
+      {/* Category Master rides as a tab rather than a separate route — same
+          `.groups-tabbar`/`.tab` markup the rest of the product uses. */}
+      <div className="groups-tabbar">
+        <button
+          className={`tab ${tab === 'materials' ? 'tab--active' : ''}`}
+          onClick={() => setTab('materials')}
+        >
+          Materials <span className="tab__count">{total ?? 0}</span>
+        </button>
+        <button
+          className={`tab ${tab === 'categories' ? 'tab--active' : ''}`}
+          onClick={() => setTab('categories')}
+        >
+          Category Master <span className="tab__count">{categories.length}</span>
+        </button>
+      </div>
+
+      {/* Only rendered when something is selected, so the table is not
+          permanently topped by a disabled toolbar. */}
+      {tab === 'materials' && selected.size > 0 && (
+        <div className="kerp-bulkbar">
+          <span className="kerp-bulkbar__count">{selected.size} selected</span>
+          {/* Delete lives in the toolbar above; this bar exists to make the
+              selection visible and clearable, not to duplicate the action. */}
+          <button type="button" className="btn btn--sm btn--ghost" onClick={() => setSelected(new Set())}>
+            Clear selection
+          </button>
+        </div>
+      )}
+
+      {tab === 'categories' && (
+        <KamdhenuDataTable
+          columns={categoryColumns}
+          rows={categories}
+          loading={false}
+          page={1}
+          totalPages={1}
+          onPageChange={() => {}}
+          emptyText="No categories yet — add the first one."
+          actions={(c) => (
+            <>
+              <button type="button" className="icon-btn" title="Edit" onClick={() => openCatEdit(c)}>
+                <EditIcon size={15} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn icon-btn--danger"
+                title="Delete"
+                onClick={() => setCategoryDeleting(c)}
+              >
+                <TrashIcon size={15} />
+              </button>
+            </>
+          )}
+        />
+      )}
+
+      {tab === 'materials' && (
       <KamdhenuDataTable
         columns={columns}
         rows={rows}
         loading={loading}
+        selectedIds={selected}
+        onSelectionChange={setSelected}
         page={page}
         totalPages={totalPages}
         onPageChange={setPage}
@@ -322,6 +528,73 @@ export default function KamdhenuMaterialsPage() {
           </>
         )}
       />
+      )}
+
+      {/* Import + bulk delete + the category form. All portal-level dialogs, so
+          they live outside the tab switch and stay mounted across it. */}
+      <KamdhenuImportWizard
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Import Materials"
+        spec={IMPORT_SPEC}
+        validateRow={validateMaterialRow}
+        onImportBatch={importBatch}
+        templateFileName="materials-import-template.xlsx"
+        templateNote={
+          categories.length
+            ? `Category must match one of: ${categories.map((c) => c.name).join(', ')}`
+            : 'Download a pre-filled Excel template with the expected columns.'
+        }
+        onDone={() => {
+          setPage(1);
+          load();
+          loadCategories();
+        }}
+      />
+
+      <KamdhenuResultDialog
+        open={!!failure}
+        title={failure?.title}
+        message={failure?.message}
+        items={failure?.items}
+        tone={failure?.tone}
+        onClose={() => setFailure(null)}
+      />
+
+      <KamdhenuConfirmDialog
+        open={!!bulkTarget}
+        title={bulkTarget === 'all' ? 'Delete every material?' : `Delete ${selected.size} material(s)?`}
+        message={
+          bulkTarget === 'all'
+            ? 'Every material in the master will be removed. Any still referenced by a voucher or job work is kept and reported.'
+            : 'The selected materials will be removed. Any still referenced by a voucher or job work is kept and reported.'
+        }
+        confirmLabel="Delete"
+        danger
+        busy={bulkBusy}
+        onClose={() => setBulkTarget(null)}
+        onConfirm={runBulkDelete}
+      />
+
+      <KamdhenuFormModal
+        title={catModal?.category ? 'Edit Category' : 'Add Category'}
+        open={!!catModal}
+        onClose={() => setCatModal(null)}
+        onSubmit={saveCategory}
+        submitting={catBusy}
+        error={catError}
+        submitLabel={catModal?.category ? 'Save changes' : 'Create category'}
+      >
+        <div className="field">
+          <label className="field__label">Category name</label>
+          <input
+            className="input"
+            value={catName}
+            onChange={(e) => setCatName(e.target.value)}
+            autoFocus
+          />
+        </div>
+      </KamdhenuFormModal>
 
       <KamdhenuFormModal
         title={modal?.material ? 'Edit Material' : 'Add Material'}
