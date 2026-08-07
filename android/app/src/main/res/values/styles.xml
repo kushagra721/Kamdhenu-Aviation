@@ -9,10 +9,28 @@
         <item name="colorAccent">@color/colorAccent</item>
     </style>
 
-    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <!--
+      Parent is Light, NOT DayNight.
+
+      DayNight flips with the DEVICE's dark-mode setting, which is not what
+      decides this app's theme — Kamdhenu has its own in-app toggle persisted
+      under `kamdhenu_theme`. So a phone in dark mode darkened the system bars
+      while the app stayed light, and vice versa: the "dark on some devices"
+      report. The static theme is now the light case, and
+      `src/native/androidShell.js` repaints the bar to whichever theme the user
+      actually chose as soon as JS runs.
+
+      `statusBarColor` is honoured up to API 34; from API 35 the platform
+      enforces edge-to-edge and ignores it, which is why the runtime
+      `setOverlaysWebView` call is what actually stops the overlap. Both are set
+      on purpose — this one prevents a flash of the wrong colour at launch.
+    -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <item name="android:statusBarColor">@color/kamdhenuStatusBar</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
 

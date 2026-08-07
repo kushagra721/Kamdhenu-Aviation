@@ -9,6 +9,7 @@ import {
   selectKamdhenuRole,
 } from '../store/slices/kamdhenuAuthSlice.js';
 import { KamdhenuToastProvider } from './components/KamdhenuToast.jsx';
+import { applyStatusBarTheme } from '../native/androidShell.js';
 import { NAV, navForRole } from './kamdhenuNav.js';
 import {
   ChevronDownIcon,
@@ -86,6 +87,35 @@ export default function KamdhenuLayout() {
   // is an inner page.
   const isRootPath = ROOT_PATHS.includes(location.pathname);
   const pageTitle = titleFromCrumbs(crumbs);
+
+  /**
+   * Keep the Android status bar on the app's current theme.
+   *
+   * Task Pro can pin its bar light because it has no dark theme; this one is a
+   * user setting, so a toggle that left the bar behind would put a white strip
+   * above a dark app — the mismatch that was reported. A no-op on the web.
+   */
+  useEffect(() => {
+    applyStatusBarTheme(dark);
+  }, [dark]);
+
+  /**
+   * Escape closes the mobile sidebar.
+   *
+   * Every other overlay here already does this (the shared `Modal` behind the
+   * form/confirm/result dialogs, the filter drawer, the image annotator), and
+   * the Android back button drives all of them by dispatching Escape — so
+   * without this the sidebar would be the one thing back-press could not
+   * dismiss. Useful on desktop in its own right.
+   */
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
   // Auto-expand whichever group owns the current route; close the mobile
   // drawer on every navigation.

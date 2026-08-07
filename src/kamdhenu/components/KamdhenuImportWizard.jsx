@@ -47,8 +47,12 @@ const parseSheet = async (file, spec) => {
     (col.aliases || []).forEach((a) => aliases.set(norm(a), col.key));
   });
 
-  return raw.map((row) => {
-    const out = {};
+  return raw.map((row, i) => {
+    // `__row` is the number Excel shows: +2 because row 1 is the header and
+    // sheets are 1-based. Carried on the row itself so that a caller which
+    // GROUPS rows (a work order is many lines) can still report the exact
+    // sheet row an error came from, long after the flat index is gone.
+    const out = { __row: i + 2 };
     Object.entries(row).forEach(([header, value]) => {
       const key = aliases.get(norm(header));
       if (key) out[key] = typeof value === 'string' ? value.trim() : value;
@@ -63,6 +67,16 @@ export default function KamdhenuImportWizard({
   title = 'Import',
   /** [{ key, label, required?, aliases? }] — drives the template and header matching. */
   spec,
+  /**
+   * Optional. Turns the flat, validated rows into the units that are actually
+   * imported, so batching can never split one apart.
+   *
+   * The flat masters need nothing here: one row IS one record. A work order is
+   * many rows (one per ordered line) that together form ONE record, and
+   * `slice(i, i + batchSize)` across a boundary would cut an order in half and
+   * import it as two. With this supplied, the wizard slices the GROUPS.
+   */
+  groupRows,
   /** (row, index, seen) => string | null — an error message, or null when valid. */
   validateRow,
   /** (rows, batchSize) => Promise<{ imported, failed, errors }> for ONE batch. */
@@ -146,14 +160,20 @@ export default function KamdhenuImportWizard({
     return rows.filter((_, i) => !bad.has(i + 2));
   }, [rows, validation]);
 
+  /** What gets batched: one row each by default, or caller-defined groups. */
+  const units = useMemo(
+    () => (groupRows ? groupRows(validRows) : validRows),
+    [groupRows, validRows]
+  );
+
   const startImport = async () => {
-    const total = validRows.length;
+    const total = units.length;
     setProgress({ done: 0, total, success: 0, failed: 0 });
     let success = 0;
     let failed = 0;
     const failures = [];
     for (let i = 0; i < total; i += batchSize) {
-      const batch = validRows.slice(i, i + batchSize);
+      const batch = units.slice(i, i + batchSize);
       try {
         // eslint-disable-next-line no-await-in-loop
         const res = await onImportBatch(batch, batchSize);
@@ -162,7 +182,10 @@ export default function KamdhenuImportWizard({
         if (res.errors?.length) failures.push(...res.errors);
       } catch (err) {
         failed += batch.length;
-        failures.push({ row: i + 2, message: err?.message || 'Batch failed' });
+        // No usable row number when a whole batch fails (and with grouping the
+        // flat index is meaningless anyway) — say so rather than pointing at a
+        // row that may have nothing wrong with it.
+        failures.push({ row: null, message: err?.message || 'Batch failed' });
       }
       setProgress({ done: Math.min(i + batchSize, total), total, success, failed });
     }
@@ -464,7 +487,10 @@ export default function KamdhenuImportWizard({
                       <ul className="kimp__errors-list">
                         {result.failures.slice(0, 50).map((e, i) => (
                           <li key={`${e.row}-${i}`}>
-                            <strong>Row {e.row}</strong> — {e.message}
+                            {/* A whole-batch failure has no single row to
+                                blame — showing "Row null" would be worse than
+                                showing just the reason. */}
+                            {e.row ? <strong>Row {e.row}</strong> : <strong>Import</strong>} — {e.message}
                           </li>
                         ))}
                       </ul>

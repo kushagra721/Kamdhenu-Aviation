@@ -280,6 +280,9 @@ export const kamdhenuApi = {
     listAll: (params, opts) => kamdhenuRequest(`/purchase-orders${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/purchase-orders/${id}`),
     create: (payload) => kamdhenuRequest('/purchase-orders', { method: 'POST', body: payload }),
+    // Import posts GROUPS, not rows: a work order is a header plus N lines, so
+    // the sheet's rows are grouped by their Work Order Ref before being sent.
+    importGroups: (payload) => kamdhenuRequest('/purchase-orders/import', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/purchase-orders/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/purchase-orders/${id}`, { method: 'DELETE' }),
   },

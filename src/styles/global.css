@@ -12805,3 +12805,36 @@ a.btn {
 /* Delete sits on the left of a form's footer, away from Cancel/Save, so a
    destructive action is never adjacent to the one the user meant to press. */
 .kerp-form__delete { margin-right: auto; }
+
+/* --- Native build: no long-press text selection ---------------------------- */
+
+/* In the Android app a long press on ordinary content pops up Android's
+   selection handles and its Copy/Share bar — browser behaviour that has no
+   place in a packaged app, and which fought the annotator's own press-and-drag
+   for the same gesture.
+
+   Scoped to `.native-app`, a class `src/native/androidShell.js` puts on <html>
+   only inside Capacitor, so the web build keeps selectable text exactly as it
+   is. `-webkit-touch-callout` is a SEPARATE switch from `user-select`: the
+   long-press callout survives the latter on its own. */
+.native-app,
+.native-app * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Everything the user types into stays selectable — without this there is no
+   caret placement and no correcting a typo mid-word, which would make every
+   form in the ERP unusable. `[contenteditable]` needs its descendants too:
+   the leftover Task Pro editor wraps typed text in <b>/<i>/<a> nodes that
+   would otherwise inherit `none`. */
+.native-app input,
+.native-app textarea,
+.native-app select,
+.native-app [contenteditable='true'],
+.native-app [contenteditable='true'] * {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}

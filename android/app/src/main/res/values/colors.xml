@@ -3,4 +3,11 @@
     <!-- Splash background. White so the blue "K" badge reads the same as it
          does on the login screen the splash hands over to. -->
     <color name="kamdhenuSplashBackground">#FFFFFFFF</color>
+    <!-- Status bar, painted before the WebView boots. The LIGHT theme's value,
+         matching the app background in global.css: a fresh install and a
+         light-theme user see the right colour immediately, and a dark-theme
+         user is repainted by the StatusBar plugin as soon as JS runs.
+         NOTE: a double hyphen is illegal inside an XML comment and fails the
+         resource merger, so no CSS custom-property syntax here. -->
+    <color name="kamdhenuStatusBar">#F4F6FB</color>
 </resources>
