@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
@@ -24,6 +25,7 @@ const EXPORT_COLUMNS = [
 ];
 
 export default function KamdhenuStockPage() {
+  const navigate = useNavigate();
   const toast = useKamdhenuToast();
   const isMobile = useKerpIsMobile();
   const admin = useSelector(selectKamdhenuAdmin);
@@ -169,13 +171,28 @@ export default function KamdhenuStockPage() {
         ) : null
       }
     >
-      <div className="panel">
+      {/* `.kerp-table`, NOT `.panel`. This table is hand-rolled (see the note on
+          the rows below), so it has to reproduce the shared table's wrapper by
+          hand — and it was wrapped in a panel instead, whose own padding and
+          border sat inside the table's, leaving this one list visibly inset
+          from every other. Structure now matches `KamdhenuDataTable` exactly:
+          .kerp-table > .table-wrap.kerp-table__wrap > table.task-table.kerp-table__table */}
+      <div className="kerp-table">
+        {/* The loading and empty states need the card surface too. `.panel__empty`
+            supplies only vertical padding — it used to sit on the panel that
+            wrapped this whole block, and with that gone it would float on the
+            page background while every other page shows its empty state inside
+            the bordered table. */}
         {loading ? (
-          <div className="panel__empty">
-            <span className="spinner" /> Loading stock…
+          <div className="table-wrap kerp-table__wrap kerp-table__state">
+            <div className="panel__empty">
+              <span className="spinner" /> Loading stock…
+            </div>
           </div>
         ) : rows.length === 0 ? (
-          <div className="panel__empty">No stock rows match these filters.</div>
+          <div className="table-wrap kerp-table__wrap kerp-table__state">
+            <div className="panel__empty">No stock rows match these filters.</div>
+          </div>
         ) : isMobile ? (
           // Mobile: card per stock row — same data, no horizontal scroll.
           <div className="kerp-cards">
@@ -217,10 +234,11 @@ export default function KamdhenuStockPage() {
             ))}
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="task-table">
+          <div className="table-wrap kerp-table__wrap">
+            <table className="task-table kerp-table__table">
               <thead>
                 <tr>
+                  <th className="kerp-table__sno-head">S.No</th>
                   <th>Material</th>
                   <th>Code</th>
                   {showSiteColumn && <th>Site</th>}
@@ -231,8 +249,18 @@ export default function KamdhenuStockPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={`${r.materialId}-${r.siteId || 'all'}`} className="kerp-table__row--static">
+                {rows.map((r, i) => (
+                  /* Stock is a DERIVED view (IN − OUT from the ledger) — there
+                     is no stock record to edit or delete, so the row opens the
+                     MATERIAL it reports on, which does have a detail page.
+                     This table is hand-rolled rather than `KamdhenuDataTable`,
+                     so the S.No column and the row click are added here too. */
+                  <tr
+                    key={`${r.materialId}-${r.siteId || 'all'}`}
+                    className={r.materialId ? '' : 'kerp-table__row--static'}
+                    onClick={r.materialId ? () => navigate(`/kamdhenu/materials/${r.materialId}`) : undefined}
+                  >
+                    <td className="kerp-table__sno">{i + 1}</td>
                     <td className="task-table__name">{r.materialName}</td>
                     <td>{r.materialCode || '—'}</td>
                     {showSiteColumn && <td>{r.siteName || 'All sites'}</td>}

@@ -11,6 +11,8 @@ import KamdhenuLayout from './KamdhenuLayout.jsx';
    guards and login stay eager — they are on the critical path for every
    single load, so deferring them would only add a round trip. */
 const KamdhenuDashboardPage = lazy(() => import('./pages/KamdhenuDashboardPage.jsx'));
+// One page, four masters — kind comes from the route.
+const KamdhenuMasterDetailPage = lazy(() => import('./pages/KamdhenuMasterDetailPage.jsx'));
 const KamdhenuJobWorkListPage = lazy(() => import('./pages/KamdhenuJobWorkListPage.jsx'));
 const KamdhenuJobWorkFormPage = lazy(() => import('./pages/KamdhenuJobWorkFormPage.jsx'));
 const KamdhenuSitesPage = lazy(() => import('./pages/KamdhenuSitesPage.jsx'));
@@ -92,6 +94,14 @@ export default function KamdhenuApp({ nativeEntryPath }) {
         <Route path="equipment" element={adminOnly(<KamdhenuEquipmentPage />)} />
         <Route path="members" element={adminOnly(<KamdhenuMembersPage />)} />
         <Route path="materials" element={adminOnly(<KamdhenuMaterialsPage />)} />
+        {/* Master detail pages. One component serves all four — see
+            `KamdhenuMasterDetailPage`'s MASTERS config. Declared AFTER the
+            list routes; `path="x/:id"` cannot shadow `path="x"`, but keeping
+            them together makes the pairing obvious. */}
+        <Route path="sites/:id" element={adminOnly(<KamdhenuMasterDetailPage kind="sites" />)} />
+        <Route path="equipment/:id" element={adminOnly(<KamdhenuMasterDetailPage kind="equipment" />)} />
+        <Route path="members/:id" element={adminOnly(<KamdhenuMasterDetailPage kind="members" />)} />
+        <Route path="materials/:id" element={adminOnly(<KamdhenuMasterDetailPage kind="materials" />)} />
 
         {/* Work orders (routes/API keep the historical "purchase-orders"
             naming; only UI labels say Work Order) — ADMIN only */}

@@ -217,6 +217,9 @@ export default function KamdhenuEquipmentProgressPage() {
         setPage(1);
       }}
       searchPlaceholder="Serial, job work or work order number…"
+      // No `count` here — the stat cards above already lead with Total
+      // Records, so the meta row carries the pager alone.
+      pagination={{ page, totalPages, onPageChange: setPage }}
       filters={filters}
       exportConfig={{
         filename: 'equipment-progress',
@@ -275,11 +278,6 @@ export default function KamdhenuEquipmentProgressPage() {
           rows={rows}
           loading={loading}
           page={page}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Serial, job work or work order number…"
           emptyText="No equipment units recorded yet. They appear here as soon as a job work is created."
         />
       </div>

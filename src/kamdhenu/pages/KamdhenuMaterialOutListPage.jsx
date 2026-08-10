@@ -186,6 +186,7 @@ export default function KamdhenuMaterialOutListPage() {
       }}
       searchPlaceholder="Search voucher number…"
       count={total}
+      pagination={{ page, totalPages, onPageChange: setPage }}
       countLabel="Vouchers"
       filters={filters}
       filterCount={activeFilterCount}
@@ -202,11 +203,6 @@ export default function KamdhenuMaterialOutListPage() {
         rows={rows}
         loading={loading}
         page={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search voucher number…"
         emptyText="No material OUT vouchers yet."
         // Actions live on the detail page on a phone; the card opens it on tap.
         mobileColumns={['voucherNumber', 'outDate', 'siteName', 'poNumber']}

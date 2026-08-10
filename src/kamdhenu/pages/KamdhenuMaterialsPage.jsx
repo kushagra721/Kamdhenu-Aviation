@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef} from 'react';
+import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
@@ -35,6 +36,7 @@ const EMPTY_FORM = {
 };
 
 export default function KamdhenuMaterialsPage() {
+  const navigate = useNavigate();
   const toast = useKamdhenuToast();
 
   const [rows, setRows] = useState([]);
@@ -418,6 +420,10 @@ export default function KamdhenuMaterialsPage() {
       }}
       searchPlaceholder="Search materials…"
       count={tab === 'materials' ? total : categories.length}
+      // Only the Materials tab pages; Category Master renders its whole list.
+      // Passing the shared page state on both would show the Materials tab's
+      // "Page 2 of 5" above an unpaginated category list.
+      pagination={tab === 'materials' ? { page, totalPages, onPageChange: setPage } : undefined}
       countLabel={tab === 'materials' ? 'Materials' : 'Categories'}
       filters={tab === 'materials' ? filters : undefined}
       filterCount={tab === 'materials' ? activeFilterCount : 0}
@@ -516,8 +522,6 @@ export default function KamdhenuMaterialsPage() {
           rows={categories}
           loading={false}
           page={1}
-          totalPages={1}
-          onPageChange={() => {}}
           emptyText="No categories yet — add the first one."
         />
       )}
@@ -526,18 +530,15 @@ export default function KamdhenuMaterialsPage() {
       <KamdhenuDataTable
         // With the row's action icons gone, the row itself opens the record —
         // this modal is the detail view; materials have no detail route.
-        onRowClick={openEdit}
+        // The row opens the DETAIL PAGE now. The edit modal remains, but
+        // only for creating a new record from the Add button.
+        onRowClick={(row) => navigate(`/kamdhenu/materials/${row.id}`)}
         columns={columns}
         rows={rows}
         loading={loading}
         selectedIds={selected}
         onSelectionChange={setSelected}
         page={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search materials…"
         emptyText="No materials yet — add the first one."
       />
       )}

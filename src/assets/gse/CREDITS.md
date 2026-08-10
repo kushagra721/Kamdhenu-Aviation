@@ -1,52 +1,78 @@
 # Photo credits — Kamdhenu Aviation landing page
 
-Every photograph below came from **Wikimedia Commons** and is reproduced under the
-licence shown. Licences that require attribution (all CC BY / CC BY-SA entries) are
-credited here; **this file must stay in the repository, and the credits should also
-appear somewhere publicly reachable on the site** (a credits page, or the footer).
+Almost every image here is now **AI-generated and supplied by the project owner**
+(originals kept in `src/assets/GSE Images/`). They carry **no airline liveries, no
+company names and no third-party attribution obligation**, which is why they replaced
+the Wikimedia Commons set that used to fill these slots.
 
-> **Read this before going live.** CC BY-SA is *share-alike*: it permits commercial
-> use with attribution, but it is a copyleft licence and is stronger medicine than
-> most marketing sites want. If that is a concern, replace the CC BY-SA rows with
-> your own photography — drop a file of the same name into this folder and it takes
-> over automatically. The Public-domain and CC BY rows carry no such condition.
+> **What changed and why.** The previous set was Wikimedia photography, most of it
+> **CC BY-SA** — a copyleft licence — and several frames showed real airline branding
+> (Air France, Swissport, JAL liveries). Both were flagged as a risk for a commercial
+> marketing site. Neither applies to the current images. The one exception is noted
+> below and is public domain.
+
+## Two batches, two jobs
+
+The supplied photos fall into two kinds, and the page uses them accordingly:
+
+- **In-service scenes** (`6n47506n4750…`) — equipment working an aircraft, crew,
+  atmosphere. These fill the **hero** and the **CTA banner**, where the job is to show
+  the work rather than the machine.
+- **Clean product shots** (`1mxwje1mxwje…`) — one machine on an empty apron, no
+  aircraft in frame. These fill the **Categories** and **Featured products** grids,
+  which are a catalogue: the buyer is looking at the equipment itself.
+
+Mixing the two up is the thing to avoid — a catalogue card cropped out of a busy
+turnaround photo reads as a stock image, and a hero of an empty parked machine has no
+sense of scale or purpose.
+
+| Slot | Batch | Shows |
+|---|---|---|
+| hero-apron | scene | Full apron turnaround, several units working at once |
+| cta-ramp | scene | *(same photo as hero-apron)* |
+| hero-pushback | scene | Pushback tractor coupled to the nose gear at sunset |
+| hero-belt-loader | scene | Belt loader at the forward hold with baggage carts |
+| cat-tow-tractor | scene | Tow tractor manoeuvring a widebody |
+| cat-utility-vehicles | scene | Apron utility/service truck |
+| cat-passenger-stairs | product | Self-propelled boarding stairs, staircase raised |
+| cat-belt-loader | product | Belt loader, conveyor raised |
+| cat-cargo-equipment | product | Main-deck cargo loader, roller deck raised |
+| cat-ground-power-unit | product | Towable GPU with cables stowed |
+| product-pushback-tractor | product | Heavy pushback tractor, coupling at the front |
+| product-baggage-tractor | product | Baggage tractor with a cart train |
+| product-catering-truck | product | Catering truck, body raised to galley height |
+| about-facility | product | The whole equipment range drawn up together |
+
+## The one remaining third-party photo
 
 | Slot | File | Licence | Author | Source |
 |---|---|---|---|---|
-| hero-apron | `hero-apron.jpg` | CC BY-SA 4.0 | Codyorb | [AirFranceA380LAXGate.jpg](https://commons.wikimedia.org/wiki/File:AirFranceA380LAXGate.jpg) |
-| hero-pushback | `hero-pushback.jpg` | CC BY-SA 4.0 | Muvon53 | [LSZH Pushback Swissport.jpg](https://commons.wikimedia.org/wiki/File:LSZH_Pushback_Swissport.jpg) |
-| hero-belt-loader | `hero-belt-loader.jpg` | CC BY-SA 3.0 | Jamesshliu | [Aircraft cargo (ULD) loader in operaton.](https://commons.wikimedia.org/wiki/File:Aircraft_cargo_(ULD)_loader_in_operaton.jpg) |
-| cat-tow-tractor | `cat-tow-tractor.jpg` | CC BY 3.0 | Marek Ślusarczyk (Tupungato) Photo portfolio | [38 Towbarless pushback tractor for aircr](https://commons.wikimedia.org/wiki/File:38_Towbarless_pushback_tractor_for_aircraft_towing_-_airplane_pushback.jpg) |
-| cat-passenger-stairs | `cat-passenger-stairs.jpg` | CC BY-SA 3.0 | T.Voekler | [Airport mobile stairs and vehicles 1.png](https://commons.wikimedia.org/wiki/File:Airport_mobile_stairs_and_vehicles_1.png) |
-| cat-belt-loader | `cat-belt-loader.jpg` | CC BY 3.0 | SempreVolando | [Belt loader.jpg](https://commons.wikimedia.org/wiki/File:Belt_loader.jpg) |
-| cat-cargo-equipment | `cat-cargo-equipment.jpg` | Public domain | Dtom | [Unloading JAL 747.jpg](https://commons.wikimedia.org/wiki/File:Unloading_JAL_747.jpg) |
-| cat-ground-power-unit | `cat-ground-power-unit.jpg` | CC BY-SA 3.0 | Me | [Aircraft Ground power unit in Croatia.jp](https://commons.wikimedia.org/wiki/File:Aircraft_Ground_power_unit_in_Croatia.jpg) |
-| product-deicing-vehicle | `product-deicing-vehicle.jpg` | Public domain | Delanie Stafford | [Out of the snow, into the sky 150203-F-K](https://commons.wikimedia.org/wiki/File:Out_of_the_snow%2C_into_the_sky_150203-F-KS317-005.jpg) |
-| cta-ramp | `cta-ramp.jpg` | CC BY-SA 4.0 | Codyorb | [AirFranceA380LAXGate.jpg](https://commons.wikimedia.org/wiki/File:AirFranceA380LAXGate.jpg) |
-| product-pushback-tractor | `product-pushback-tractor.jpg` | CC BY-SA 4.0 | Muvon53 | [LSZH Pushback Swissport.jpg](https://commons.wikimedia.org/wiki/File:LSZH_Pushback_Swissport.jpg) |
+| product-deicing-vehicle | `product-deicing-vehicle.jpg` | **Public domain** (US Air Force) | Delanie Stafford | [Out of the snow, into the sky 150203-F-KS317-005.jpg](https://commons.wikimedia.org/wiki/File:Out_of_the_snow%2C_into_the_sky_150203-F-KS317-005.jpg) |
 
-## What each photo shows (verified by inspection)
+Kept because no de-icing photo has been supplied in either batch. It is public domain —
+no attribution or share-alike condition — and carries no airline branding, so it does
+not have the problem the rest of the old set had. It is visibly a different style from
+everything around it (military, winter, uniformed crew); dropping a
+`product-deicing-vehicle.jpg` of your own into this folder replaces it with no code change.
 
-- **hero-apron** — Air France A380 turnaround at LAX — catering lifts, ULD pallets, dollies, ground crew
-- **hero-pushback** — Goldhofer pushback tractor at the nose gear (Swissport, Zurich)
-- **hero-belt-loader** — ULD scissor loader with AKE container and ground crew (Hong Kong)
-- **cat-tow-tractor** — Douglas Kalmar TBL-180 towbarless tractor with a 737 and ground crew
-- **cat-passenger-stairs** — GlobeGround Berlin boarding stairs with belt loader, ULDs and dollies
-- **cat-belt-loader** — Belt loader at the forward hold of an Airbus A321
-- **cat-cargo-equipment** — Trepel main-deck cargo loader with JAL AKE containers at a 747
-- **cat-ground-power-unit** — Ground power unit connected to a parked turboprop
-- **product-deicing-vehicle** — De-icing vehicle with boom basket in winter operations (USAF)
-- **cta-ramp** — Apron turnaround — reused behind the CTA scrim
-- **product-pushback-tractor** — Pushback tractor coupled to the nose gear
+## Supplied but not used
 
-## Still using placeholders
+`Gemini_Generated_Image_1mxwje1mxwje1mxw (2).png` — a row of **baggage/cargo dollies**.
+No slot fits it: it is not one of the six product families in the Categories grid, and a
+seventh entry would leave an orphan card in that 3-column layout. Say the word and it
+can become either a new product family or a Featured product.
 
-These slots have no photo yet and render the labelled placeholder. Drop a file in with
-the matching name and it appears — see `README.md`.
+## Replacing any image
 
-- `cat-utility-vehicles`
-- `product-baggage-tractor`
-- `product-catering-truck`
-- `about-facility`
+`GseImage` resolves a slot by **filename** via `import.meta.glob` on this folder, so
+overwriting a file here is the entire task — see `README.md` and the manifest in
+`src/kamdhenuAviation/gseImages.js`.
 
-All images were resized and re-encoded to JPEG q82 for the web (8.9 MB → 1.7 MB total).
+**Update `alt` in the manifest when the subject changes.** Several slots used to read
+"…at an aircraft door" / "…to a parked aircraft" from when they held scene photos; the
+product shots have no aircraft in frame, so that text was corrected. Alt text follows
+the photo, not the category name.
+
+All images are resized and re-encoded to JPEG q82 for the web. The supplied PNGs are
+~1.9 MB each (~36 MB across both batches), which the page could not carry; the shipped
+set is well under 2 MB in total.

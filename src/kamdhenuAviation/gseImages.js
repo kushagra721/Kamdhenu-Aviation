@@ -61,17 +61,21 @@ export const GSE_IMAGES = {
   },
 
   // ---- Product categories ----------------------------------------------
-  catTowTractor: { file: 'cat-tow-tractor', w: 800, h: 560, alt: 'Aircraft tow tractor on the ramp', label: 'Tow Tractors' },
-  catStairs: { file: 'cat-passenger-stairs', w: 800, h: 560, alt: 'Mobile passenger boarding stairs at an aircraft door', label: 'Passenger Stairs' },
-  catBeltLoader: { file: 'cat-belt-loader', w: 800, h: 560, alt: 'Belt loader conveyor raised to an aircraft hold', label: 'Belt Loaders' },
-  catCargo: { file: 'cat-cargo-equipment', w: 800, h: 560, alt: 'Main deck cargo loader lifting a container to a freighter', label: 'Cargo Equipment' },
-  catGpu: { file: 'cat-ground-power-unit', w: 800, h: 560, alt: 'Ground power unit supplying electrical power to a parked aircraft', label: 'Ground Power Units' },
+  // NOTE ON ALT TEXT: these five now hold clean PRODUCT shots — the machine on
+  // an empty apron, no aircraft in frame. The alt text says so. Describing an
+  // aircraft that is not in the picture is exactly the mismatch a screen-reader
+  // user cannot see past, so it has to follow the photo, not the category name.
+  catTowTractor: { file: 'cat-tow-tractor', w: 800, h: 560, alt: 'Tow tractor manoeuvring a widebody aircraft on the apron', label: 'Tow Tractors' },
+  catStairs: { file: 'cat-passenger-stairs', w: 800, h: 560, alt: 'Self-propelled passenger boarding stairs with the staircase raised', label: 'Passenger Stairs' },
+  catBeltLoader: { file: 'cat-belt-loader', w: 800, h: 560, alt: 'Belt loader with its conveyor raised, parked on the apron', label: 'Belt Loaders' },
+  catCargo: { file: 'cat-cargo-equipment', w: 800, h: 560, alt: 'Main deck cargo loader with its scissor-lift roller deck raised', label: 'Cargo Equipment' },
+  catGpu: { file: 'cat-ground-power-unit', w: 800, h: 560, alt: 'Towable ground power unit with its output cables stowed', label: 'Ground Power Units' },
   catUtility: { file: 'cat-utility-vehicles', w: 800, h: 560, alt: 'Airport utility vehicles operating airside', label: 'Airport Utility Vehicles' },
 
   // ---- Featured products -----------------------------------------------
-  prodPushback: { file: 'product-pushback-tractor', w: 900, h: 620, alt: 'Conventional pushback tractor', label: 'Pushback Tractor' },
+  prodPushback: { file: 'product-pushback-tractor', w: 900, h: 620, alt: 'Heavy pushback tractor with its towing coupling at the front', label: 'Pushback Tractor' },
   prodBaggage: { file: 'product-baggage-tractor', w: 900, h: 620, alt: 'Baggage tractor towing a train of baggage carts', label: 'Baggage Tractor' },
-  prodCatering: { file: 'product-catering-truck', w: 900, h: 620, alt: 'Catering truck with its body raised to an aircraft galley door', label: 'Catering Truck' },
+  prodCatering: { file: 'product-catering-truck', w: 900, h: 620, alt: 'Catering truck with its scissor-lift body raised to galley height', label: 'Catering Truck' },
   prodDeicer: { file: 'product-deicing-vehicle', w: 900, h: 620, alt: 'De-icing vehicle spraying an aircraft wing', label: 'De-Icing Vehicle' },
 
   // ---- About ------------------------------------------------------------
@@ -79,8 +83,12 @@ export const GSE_IMAGES = {
     file: 'about-facility',
     w: 1000,
     h: 760,
-    alt: 'Kamdhenu engineering and assembly facility',
-    label: 'Engineering facility',
+    // Describes the photo actually in the slot. No factory-interior shot was
+    // supplied, and alt text has to match what is on screen — a screen reader
+    // announcing "assembly facility" over an apron photo is simply wrong. The
+    // product-range line-up is the closest thing to "who we are" in the set.
+    alt: 'The Kamdhenu ground support equipment range drawn up together on the apron',
+    label: 'The product range',
   },
 
   // ---- CTA banner --------------------------------------------------------

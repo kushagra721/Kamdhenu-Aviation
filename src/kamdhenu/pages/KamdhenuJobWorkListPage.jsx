@@ -253,6 +253,7 @@ export default function KamdhenuJobWorkListPage() {
       }}
       searchPlaceholder="Search JW number…"
       count={total}
+      pagination={{ page, totalPages, onPageChange: setPage }}
       countLabel="Job Works"
       filters={filters}
       filterCount={activeFilterCount}
@@ -272,11 +273,6 @@ export default function KamdhenuJobWorkListPage() {
         rows={rows}
         loading={loading}
         page={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search JW number…"
         emptyText="No job work entries yet."
         // A phone card showing all 12 columns is a wall of text. These are the
         // ones that identify an entry; everything else is on the detail page,

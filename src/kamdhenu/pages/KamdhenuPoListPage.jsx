@@ -265,6 +265,7 @@ export default function KamdhenuPoListPage() {
       }}
       searchPlaceholder="Search WO number…"
       count={total}
+      pagination={{ page, totalPages, onPageChange: setPage }}
       countLabel="Work Orders"
       filters={filters}
       exportConfig={{
@@ -284,11 +285,6 @@ export default function KamdhenuPoListPage() {
         rows={rows}
         loading={loading}
         page={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search WO number…"
         // Ten columns is a wall of text on a phone card; the rest are on the
         // detail page, which the row already opens.
         mobileColumns={['poNumber', 'siteName', 'poDate', 'donePercent', 'scheduleStatus']}

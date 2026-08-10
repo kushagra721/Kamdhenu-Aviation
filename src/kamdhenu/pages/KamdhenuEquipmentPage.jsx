@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef} from 'react';
+import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
@@ -26,6 +27,7 @@ const EXPORT_COLUMNS = [
 /** Equipment = a WORK TYPE (Shuttering, Plaster, Flooring, Painting…) that
  *  POs order quantities of and job works record done quantity against. */
 export default function KamdhenuEquipmentPage() {
+  const navigate = useNavigate();
   const toast = useKamdhenuToast();
 
   const [rows, setRows] = useState([]);
@@ -241,6 +243,7 @@ export default function KamdhenuEquipmentPage() {
       }}
       searchPlaceholder="Search equipment…"
       count={total}
+      pagination={{ page, totalPages, onPageChange: setPage }}
       countLabel="Equipment"
       filters={filters}
       filterCount={activeFilterCount}
@@ -291,18 +294,15 @@ export default function KamdhenuEquipmentPage() {
         // With the row's action icons gone, the row itself opens the record.
         // This modal IS the detail view for these masters — there is no
         // detail route for them.
-        onRowClick={openEdit}
+        // The row opens the DETAIL PAGE now. The edit modal remains, but
+        // only for creating a new record from the Add button.
+        onRowClick={(row) => navigate(`/kamdhenu/equipment/${row.id}`)}
         columns={columns}
         rows={rows}
         loading={loading}
         selectedIds={selected}
         onSelectionChange={setSelected}
         page={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search equipment…"
         emptyText="No equipment yet — add the first one."
       />
 

@@ -1,9 +1,11 @@
 import { useEffect, useState, useRef} from 'react';
+import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
+import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
@@ -15,6 +17,7 @@ const EXPORT_COLUMNS = [
 ];
 
 export default function KamdhenuSitesPage() {
+  const navigate = useNavigate();
   const toast = useKamdhenuToast();
 
   const [rows, setRows] = useState([]);
@@ -49,6 +52,8 @@ export default function KamdhenuSitesPage() {
   const [formError, setFormError] = useState('');
   const [deleting, setDeleting] = useState(null); // site row
   const [deleteBusy, setDeleteBusy] = useState(false);
+  // Refused deletes get a dialog with the reason — see `KamdhenuResultDialog`.
+  const [failure, setFailure] = useState(null);
 
   // Debounced server-side search.
   useEffect(() => {
@@ -147,7 +152,14 @@ export default function KamdhenuSitesPage() {
       setDeleting(null);
       load();
     } catch (err) {
-      toast.error(err.message || 'Could not delete the site');
+      // A refused delete is a DIALOG, not a toast: the user asked for
+      // something, it did not happen, and the reason is the whole message.
+      // A toast states it once and vanishes. Same treatment as Equipment.
+      setDeleting(null);
+      setFailure({
+        title: 'Site not deleted',
+        message: err.message || 'Could not delete the site.',
+      });
     } finally {
       setDeleteBusy(false);
     }
@@ -218,6 +230,7 @@ export default function KamdhenuSitesPage() {
       }}
       searchPlaceholder="Search sites…"
       count={total}
+      pagination={{ page, totalPages, onPageChange: setPage }}
       countLabel="Sites"
       filters={filters}
       filterCount={activeFilterCount}
@@ -233,16 +246,13 @@ export default function KamdhenuSitesPage() {
         // With the row's action icons gone, the row itself opens the record.
         // This modal IS the detail view for these masters — there is no
         // detail route for them.
-        onRowClick={openEdit}
+        // The row opens the DETAIL PAGE now. The edit modal remains, but
+        // only for creating a new record from the Add button.
+        onRowClick={(row) => navigate(`/kamdhenu/sites/${row.id}`)}
         columns={columns}
         rows={rows}
         loading={loading}
         page={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search sites…"
         emptyText="No sites yet — add the first one."
       />
 
@@ -275,6 +285,13 @@ export default function KamdhenuSitesPage() {
           />
         </div>
       </KamdhenuFormModal>
+
+      <KamdhenuResultDialog
+        open={!!failure}
+        title={failure?.title}
+        message={failure?.message}
+        onClose={() => setFailure(null)}
+      />
 
       <KamdhenuConfirmDialog
         open={!!deleting}

@@ -5,7 +5,17 @@ import KamdhenuFilterDrawer from './KamdhenuFilterDrawer.jsx';
 import KamdhenuExportButtons from './KamdhenuExportButtons.jsx';
 import KamdhenuMenuButton from './KamdhenuMenuButton.jsx';
 import KamdhenuFab from './KamdhenuFab.jsx';
-import { PlusIcon, FilterIcon, UploadIcon, TrashIcon } from '../../components/icons.jsx';
+import {
+  PlusIcon,
+  FilterIcon,
+  UploadIcon,
+  TrashIcon,
+  SearchIcon,
+  // There is no ChevronLeftIcon in the set; "previous" is the same glyph
+  // rotated (`.kerp-pager__btn--prev`), which keeps the pair visually identical
+  // rather than pairing a chevron with a differently-weighted arrow.
+  ChevronRightIcon,
+} from '../../components/icons.jsx';
 
 /**
  * The chrome every list page in the portal wears: heading, a create action,
@@ -52,6 +62,17 @@ export default function KamdhenuListPage({
   deleteAction, // { onClick?, items?, label?, disabled?, count? }
   count, // total matching records, from the server's pagination block
   countLabel = 'Records',
+  /**
+   * `{ page, totalPages, onPageChange }` — the pager, which now sits on the
+   * meta row ABOVE the table rather than in the table's own footer.
+   *
+   * It moved up here because the count and the pager are one thought ("25
+   * records, page 1 of 2") and they were split across the page: the count above
+   * the table, the pager below twenty rows of it. `KamdhenuDataTable` no longer
+   * renders a footer at all, so a paginated page MUST pass this or its later
+   * pages become unreachable.
+   */
+  pagination,
   beforeFilters, // e.g. stat cards that sit between the heading and the filters
   afterFilters, // e.g. an alert banner that belongs under the filters
   children, // the table itself
@@ -59,25 +80,38 @@ export default function KamdhenuListPage({
   const isMobile = useKerpIsMobile();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const hasToolbar = Boolean(create || importAction || deleteAction || exportConfig || filters);
+  const { page: curPage, totalPages = 1, onPageChange } = pagination || {};
+  const showPager = Boolean(onPageChange && totalPages > 1);
 
   return (
     <div className="page">
-      {/* On mobile the heading text is hidden by the shared page CSS and the
-          create button is replaced by the FAB — which left this row present but
-          empty, still holding its margin. That was the blank strip at the top
-          of every list. Skip the row entirely unless something in it is
-          actually visible (Stock's Export buttons are, so it keeps its head). */}
-      {/* `hasToolbar` deliberately does NOT force this row on mobile: the action
-          row is desktop-only (`.kerp-actions` is display:none there) and the
-          heading text is hidden by the shared page CSS, so including it would
-          render an empty row still holding its margin — the blank strip at the
-          top of every list that this condition exists to prevent. */}
+      {/* THE VISIBLE HEADING IS GONE — the topbar already names the page, and
+          printing "Sites / Construction sites." again directly beneath it cost
+          roughly a hundred vertical pixels on every list to say nothing new.
+
+          It survives as a screen-reader-only <h1>, because removing it outright
+          would leave these pages with no heading at all in the accessibility
+          tree; a sighted user's topbar is not something a screen reader
+          associates with the content region. */}
+      <h1 className="kerp-sr-only">{title}</h1>
+
+      {/* ROW 1 — search on the left, every action on the right.
+          Search used to live inside the table's own toolbar, one row further
+          down and left-aligned under an empty heading block. */}
       {(!isMobile || headExtra) && (
-        <div className="page__head page__head--row">
-          <div className="page__head-text">
-            <h1 className="page__title">{title}</h1>
-            {subtitle && <p className="page__subtitle">{subtitle}</p>}
-          </div>
+        <div className="kerp-listbar">
+          {onSearchChange && !isMobile && (
+            <div className="kerp-listbar__search">
+              <SearchIcon size={15} />
+              <input
+                className="input kerp-listbar__input"
+                type="search"
+                value={search || ''}
+                placeholder={searchPlaceholder}
+                onChange={(e) => onSearchChange(e.target.value)}
+              />
+            </div>
+          )}
           {headExtra}
           {/* ONE row for every action on the page — Add, Import, Export, Delete,
               Filter — at the top right. They used to be scattered across three
@@ -127,13 +161,46 @@ export default function KamdhenuListPage({
         </div>
       )}
 
-      {/* On mobile the page heading is hidden (the bottom bar already says where
-          you are), which left a blank strip at the top of every list. It now
-          carries the record count instead — the one piece of information the
-          hidden heading was not already duplicating. */}
-      {count != null && (
-        <div className="kerp-count">
-          <strong>{count.toLocaleString()}</strong> {count === 1 ? countLabel.replace(/s$/, '') : countLabel}
+      {/* ROW 2 — how many records on the left, which page on the right.
+          One line, and it reads as one sentence. The pager used to sit in the
+          table's footer, so on a full page you had to scroll past twenty rows
+          to reach the control that would give you the next twenty. */}
+      {(count != null || showPager) && (
+        <div className="kerp-listmeta">
+          {count != null ? (
+            <div className="kerp-count">
+              <strong>{count.toLocaleString()}</strong>{' '}
+              {count === 1 ? countLabel.replace(/s$/, '') : countLabel}
+            </div>
+          ) : (
+            <span />
+          )}
+
+          {showPager && (
+            <div className="kerp-pager">
+              <button
+                type="button"
+                className="icon-btn kerp-pager__btn kerp-pager__btn--prev"
+                disabled={curPage <= 1}
+                onClick={() => onPageChange(curPage - 1)}
+                aria-label="Previous page"
+              >
+                <ChevronRightIcon size={16} />
+              </button>
+              <span className="kerp-pager__label">
+                Page {curPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                className="icon-btn kerp-pager__btn"
+                disabled={curPage >= totalPages}
+                onClick={() => onPageChange(curPage + 1)}
+                aria-label="Next page"
+              >
+                <ChevronRightIcon size={16} />
+              </button>
+            </div>
+          )}
         </div>
       )}
 

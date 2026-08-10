@@ -9979,28 +9979,20 @@ a.btn {
 
 /* --- Data table extras -------------------------------------------------- */
 
-.kerp-table__toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
 
-.kerp-table__search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  max-width: 340px;
-  color: var(--text-faint);
-}
 
-.kerp-table__search-input {
-  flex: 1;
-}
 
 .kerp-table__wrap {
   background: var(--surface);
+}
+
+/* A loading/empty message standing in for the table. `.table-wrap` is built to
+   hold a table, which brings its own cell padding, so the message needs the
+   horizontal inset added back and centring to sit properly in the card. */
+.kerp-table__state {
+  overflow-x: hidden;
+  padding: 0 18px;
+  text-align: center;
 }
 
 .kerp-table__actions-head {
@@ -10019,19 +10011,7 @@ a.btn {
   background: transparent;
 }
 
-.kerp-table__foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 12px 2px 0;
-}
 
-.kerp-table__page {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
 
 .kerp-skel {
   display: inline-block;
@@ -11646,11 +11626,17 @@ a.btn {
 .kerp-about__powered { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
 /* On mobile every list page's search lives in the shared header (see
-   KamdhenuListPage → KamdhenuHeaderActions), so the table's own inline search
-   box would be a second entry point for the same filter. Desktop keeps it. */
+   KamdhenuListPage → KamdhenuHeaderActions), so the list bar's search box would
+   be a second entry point for the same filter. The shell already skips it on
+   mobile; this is the belt-and-braces half, and it also collapses the bar when
+   nothing else is left in it. */
 @media (max-width: 900px) {
-  .kerp-table__toolbar {
+  .kerp-listbar__search {
     display: none;
+  }
+  .kerp-listbar:empty {
+    display: none;
+    margin: 0;
   }
 }
 
@@ -11805,7 +11791,7 @@ a.btn {
 /* The mobile heading is hidden (the bottom bar says where you are), which left
    a blank strip at the top of every list. It carries the record count instead. */
 .kerp-count {
-  margin: 0 0 10px;
+  margin: 0;
   font-size: 13px;
   color: var(--text-muted);
 }
@@ -11815,11 +11801,120 @@ a.btn {
   font-weight: 700;
 }
 
+/* ===========================================================================
+   LIST PAGE — two rows above the table
+   ---------------------------------------------------------------------------
+   Row 1 (.kerp-listbar):  search ................ Add · Import · Export · Filter
+   Row 2 (.kerp-listmeta): 25 Equipment .................... < Page 1 of 2 >
+
+   The visible <h1> and its subtitle were removed from these pages — the topbar
+   already names the page, and repeating it directly underneath cost ~100px of
+   vertical space on every list to say nothing new. What is left is the two rows
+   that actually do something, and the table starts near the top of the viewport.
+   =========================================================================== */
+
+/* The heading survives for screen readers only: with the visible <h1> gone
+   these pages would otherwise have no heading in the accessibility tree, and a
+   sighted user's topbar is not associated with this content region. */
+.kerp-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.kerp-listbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.kerp-listbar__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 340px;
+  color: var(--text-faint);
+}
+
+.kerp-listbar__input {
+  flex: 1;
+}
+
+/* Pushes the action cluster right whether or not a search box is present —
+   a read-only list with no search must not left-align its buttons. */
+.kerp-listbar .kerp-actions {
+  margin-left: auto;
+}
+
+.kerp-listmeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  min-height: 30px;
+}
+
+.kerp-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kerp-pager__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.kerp-pager__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* No ChevronLeftIcon exists in the set, so "previous" is the same glyph turned
+   round — a matched pair rather than a chevron beside a heavier arrow. */
+.kerp-pager__btn--prev svg {
+  transform: rotate(180deg);
+}
+
+/* Tighter gutters.
+   ---------------------------------------------------------------------------
+   TWO separate things were indenting these pages, and the padding was much the
+   smaller of them:
+
+   1. `.page` is `max-width: 1080px; margin: 0 auto` — a READING COLUMN, sized
+      for the prose-and-forms pages of the app this was forked from. On a
+      1920px screen the ERP content area is ~1590px, so a centred 1080px page
+      left roughly 255px of dead space down each side of every table. That is
+      the wide empty band either side of the list, and no amount of padding
+      tuning touches it.
+   2. `.kerp-content`'s own 20px of side padding, which is real but minor.
+
+   These screens are dense tables, not prose: the useful width is the whole
+   content area. `.page--narrow` is exempt — the forms that use it genuinely
+   need a reading column, and stretching a stack of labelled inputs across
+   1600px would be worse than the gutter ever was. */
 @media (min-width: 901px) {
-  /* On desktop the heading is visible, so the count tucks under it rather than
-     claiming a row of its own. */
-  .kerp-count {
-    margin-top: -6px;
+  .kerp-content > .page {
+    max-width: none;
+  }
+
+  .kerp-content > .page--narrow {
+    max-width: 560px;
+  }
+
+  .kerp-content {
+    padding: 16px 14px 32px;
   }
 }
 
@@ -12837,4 +12932,26 @@ a.btn {
   -webkit-touch-callout: default;
   -webkit-user-select: text;
   user-select: text;
+}
+
+/* Serial-number column. Narrow and muted — it is a locator, not data, so it
+   must not compete with the row's real first column for attention. */
+.kerp-table__sno-head,
+.kerp-table__sno {
+  width: 56px;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* An equipment/material photo on its detail page. Capped so a tall portrait
+   upload cannot push the fields off the first screen. */
+.kerp-detail-image {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+  object-fit: cover;
 }
