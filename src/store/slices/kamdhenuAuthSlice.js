@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { kamdhenuApi, kamdhenuTokenStore } from '../../api/client.js';
+import { decodeJwtPayload, adminFromToken, readKamdhenuSession } from '../../utils/kamdhenuSession.js';
 
 export const loginKamdhenuWithPassword = createAsyncThunk(
   'kamdhenuAuth/loginWithPassword',
@@ -36,25 +37,6 @@ export const verifyKamdhenuMobileOtp = createAsyncThunk(
     return res;
   }
 );
-
-const decodeJwtPayload = (token) => {
-  try {
-    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(base64));
-  } catch {
-    return null;
-  }
-};
-
-/** The ERP token carries the role + single-site assignment so the shell can
- *  role-filter nav/routes without a network round-trip on load. */
-const adminFromToken = (decoded) => ({
-  id: decoded.sub,
-  name: decoded.name,
-  email: decoded.email,
-  role: decoded.role || 'ADMIN',
-  siteId: decoded.siteId || null,
-});
 
 /**
  * Session restore for the **mobile shell** (`native/NativeApp.jsx`), which has
@@ -143,12 +125,10 @@ export const selectKamdhenuRole = (s) => s.kamdhenuAuth.kamdhenuAdmin?.role || n
  *  `bootstrapPlatform()`. Web portal only; the mobile shell uses
  *  `restoreKamdhenuSession` above, which verifies rather than assumes. */
 export const bootstrapKamdhenu = () => (dispatch) => {
-  const token = kamdhenuTokenStore.get();
-  if (!token) return;
-  const decoded = decodeJwtPayload(token);
-  if (!decoded || decoded.ptype !== 'kamdhenu') {
-    kamdhenuTokenStore.clear();
-    return;
-  }
-  dispatch(kamdhenuHydrated(adminFromToken(decoded)));
+  // Shared with the landing header and the login page, so all three agree on
+  // what counts as a live session — including EXPIRY, which this path used to
+  // skip. Hydrating an expired token produced a panel that 401'd on every
+  // request instead of a redirect to sign in.
+  const admin = readKamdhenuSession();
+  if (admin) dispatch(kamdhenuHydrated(admin));
 };

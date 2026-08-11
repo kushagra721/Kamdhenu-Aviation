@@ -1,8 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useKerpIsMobile } from './KamdhenuDataTable.jsx';
 import { isNativeApp } from '../../utils/native.js';
 import { nativePhoto, isCancel, openFileInput } from './kamdhenuCapture.js';
 import { CameraIcon, ImageIcon } from '../../components/icons.jsx';
+import KamdhenuCameraModal from './KamdhenuCameraModal.jsx';
 
 /**
  * Picks a single picture — camera or gallery — for the job-work before/after
@@ -37,19 +38,45 @@ import { CameraIcon, ImageIcon } from '../../components/icons.jsx';
  * clearing `e.target.value`) at all five call sites. The native path therefore
  * hands back a synthetic event carrying the captured `File` — one adapter here
  * rather than a second code path in every caller.
+ *
+ * `cameraOnly` withdraws the gallery entirely, on every breakpoint. Face
+ * registration uses it: a face enrolled from a saved photo is a face nobody
+ * watched being captured, which is exactly what a stored photograph of someone
+ * else defeats.
+ *
+ * ENFORCING THAT TAKES THREE DIFFERENT MECHANISMS, because no single one covers
+ * every surface:
+ *
+ *   - Native  -> `nativePhoto`, which opens the OS camera and nothing else.
+ *   - Web     -> `KamdhenuCameraModal`, a real `getUserMedia` preview. The
+ *                hidden file input is NOT used here: `capture` is a hint that
+ *                desktop browsers ignore, so it would open the ordinary file
+ *                dialog and any saved JPEG would pass.
+ *   - Neither -> if the browser has no camera the modal says so, rather than
+ *                quietly falling back to a file picker and accepting anything.
+ *
+ * Without `cameraOnly` the old behaviour is untouched: Camera/Gallery on mobile,
+ * one "Choose image" on desktop, all through the file input.
  */
 
-export default function KamdhenuImagePicker({ onPick, disabled, busy }) {
+export default function KamdhenuImagePicker({ onPick, disabled, busy, cameraOnly = false, facing = 'rear' }) {
   const isMobile = useKerpIsMobile();
   const inputRef = useRef(null);
+  const [webcam, setWebcam] = useState(false);
 
-  const open = async (useCamera) => {
+  const open = async (useCameraArg) => {
+    // With `cameraOnly` there is nothing to choose — every path is the camera,
+    // including the web fallback and the post-failure retry below.
+    const useCamera = cameraOnly ? true : useCameraArg;
     if (!isNativeApp()) {
-      openFileInput(inputRef.current, useCamera);
+      // The live-preview modal, NOT the file input — see the note above on why
+      // `capture` cannot carry this on the web.
+      if (cameraOnly) { setWebcam(true); return; }
+      openFileInput(inputRef.current, useCamera, facing);
       return;
     }
     try {
-      const file = await nativePhoto(useCamera);
+      const file = await nativePhoto(useCamera, facing);
       if (!file) return;
       // Shaped like a file-input change event so every caller keeps working
       // unchanged — including its `e.target.value = ''` reset, which is a
@@ -57,16 +84,30 @@ export default function KamdhenuImagePicker({ onPick, disabled, busy }) {
       onPick({ target: { files: [file], value: '' } });
     } catch (err) {
       if (isCancel(err)) return;
-      // Permission refused, or a device whose camera the plugin can't drive:
-      // fall back to the file input rather than dead-ending on the one button
-      // this screen exists for.
-      openFileInput(inputRef.current, useCamera);
+      /*
+       * Permission refused, or a device whose camera the plugin can't drive.
+       * The fallback deliberately DIFFERS by mode: normally the file input is
+       * the right escape hatch, but under `cameraOnly` it would reopen the very
+       * gallery this mode exists to withhold — so that path gets the webcam
+       * modal, which fails with an explanation instead.
+       */
+      if (cameraOnly) setWebcam(true);
+      else openFileInput(inputRef.current, useCamera, facing);
     }
   };
 
   return (
     <div className="kerp-imgpick">
-      {isMobile ? (
+      {cameraOnly ? (
+        <button
+          type="button"
+          className="btn btn--sm kerp-imgpick__btn"
+          onClick={() => open(true)}
+          disabled={disabled || busy}
+        >
+          {busy ? <span className="spinner" /> : <><CameraIcon size={16} /> Take photo</>}
+        </button>
+      ) : isMobile ? (
         <div className="kerp-imgpick__row">
           <button
             type="button"
@@ -96,7 +137,25 @@ export default function KamdhenuImagePicker({ onPick, disabled, busy }) {
         </button>
       )}
 
+      {/* `capture` is set imperatively by `openFileInput` right before the
+          click — including which lens — so it is deliberately NOT an attribute
+          here. Two places setting it would have the attribute win on first
+          render and then be overwritten, which is the kind of difference that
+          only shows up on one device. */}
       <input ref={inputRef} type="file" accept="image/*" hidden onChange={onPick} />
+
+      {webcam && (
+        <KamdhenuCameraModal
+          facing={facing}
+          onCapture={(file) => {
+            setWebcam(false);
+            // Same synthetic shape the native path hands back, so callers stay
+            // identical across all three capture routes.
+            onPick({ target: { files: [file], value: '' } });
+          }}
+          onClose={() => setWebcam(false)}
+        />
+      )}
     </div>
   );
 }

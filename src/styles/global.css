@@ -13146,3 +13146,130 @@ a.btn {
   background: #10b981;
   color: #fff;
 }
+
+/* ==========================================================================
+   Member picker (KamdhenuMemberPickerModal)
+   The supervisor's "who am I marking?" dialog. Scrolls inside the modal so a
+   long roster never pushes the close button off a phone screen.
+   ========================================================================== */
+/* ---- Web camera capture (face registration on a browser) ---------------- */
+.kerp-webcam {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: min(380px, 100%);
+}
+.kerp-webcam__video {
+  width: 100%;
+  /* Portrait-ish: a face fills this far better than a 16:9 letterbox, and it
+     matches how the phone camera frames the same shot. `cover` so the preview
+     is never pillarboxed by a webcam with a different native ratio. */
+  aspect-ratio: 3 / 4;
+  max-height: min(50vh, 50dvh);
+  object-fit: cover;
+  background: #000;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+/* Front camera only — a mirrored preview is what people expect of a selfie.
+   The CAPTURED frame is never mirrored (canvas draws the raw video), which is
+   correct: the stored photo should show the face the right way round. */
+.kerp-webcam__video--mirror { transform: scaleX(-1); }
+.kerp-webcam__hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-faint);
+  text-align: center;
+}
+.kerp-webcam__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The member picker's body. Its children carry their own spacing, so this
+   exists to stop a two-person site rendering a comically narrow dialog — the
+   modal sizes to content, and a single short row would otherwise shrink it to
+   the width of one name. Capped so it still fits a phone. */
+.kerp-picker {
+  min-width: min(360px, 100%);
+}
+
+.kerp-picker__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--text-faint);
+}
+.kerp-picker__search .input { flex: 1; }
+
+.kerp-picker__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* Bounded rather than fixed: a three-person site gets a short dialog, a
+     forty-person one scrolls. `dvh` so a mobile URL bar appearing does not
+     clip the last row. */
+  max-height: min(52vh, 52dvh);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kerp-picker__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.kerp-picker__row:last-child { border-bottom: 0; }
+
+.kerp-picker__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* min-width:0 is what lets the name truncate instead of shoving the button
+     off the row — the usual flex overflow trap. */
+  min-width: 0;
+  flex: 1;
+}
+
+.kerp-picker__initial {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.kerp-picker__text { min-width: 0; display: flex; flex-direction: column; }
+.kerp-picker__name {
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kerp-picker__meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kerp-picker__row .btn,
+.kerp-picker__row .kerp-att__done { flex-shrink: 0; }
+
+@media (max-width: 720px) {
+  /* Taller rows for thumbs, and a little more of the list visible since the
+     dialog is most of the screen anyway. */
+  .kerp-picker__row { padding: 11px 2px; }
+  .kerp-picker__list { max-height: min(58vh, 58dvh); }
+}

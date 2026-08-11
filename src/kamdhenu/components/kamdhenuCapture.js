@@ -9,16 +9,32 @@
  * open the camera app: a WebView file input hands off to whatever chooser the
  * system decides on, which on some builds is the gallery with no camera entry at
  * all. On the web there is no such plugin and no need for one — `openFileInput`
- * drives a hidden `<input type="file">`, with `capture="environment"` for the
- * camera and without it for the gallery.
+ * drives a hidden `<input type="file">`, with `capture` set for the camera
+ * (`user` or `environment`, per `facing`) and removed for the gallery.
  *
  * The plugin is imported dynamically, so the web bundle never carries it.
  */
 
-/** Native capture. Returns a File, or null when the user backed out. */
-export async function nativePhoto(useCamera) {
-  const { Camera, CameraResultType, CameraSource } = await import('@capacitor/camera');
+/**
+ * Native capture. Returns a File, or null when the user backed out.
+ *
+ * `facing` states which lens the caller WANTS — a worker photographing their
+ * own face needs the front one, a supervisor photographing the member in front
+ * of them the rear.
+ *
+ * **On Android it is a request, not a guarantee.** `@capacitor/camera` documents
+ * `direction` as iOS and Web only, and its Android source contains no reference
+ * to it at all (verified against the installed plugin) — the system camera app
+ * opens on whichever lens it opens on, and the user flips it if it is wrong.
+ * The option is still passed because it DOES take effect on web and iOS, and
+ * because the day the plugin implements it this is already correct. Don't read
+ * this argument as proof the front camera was used; nothing downstream may
+ * assume the photo is a selfie.
+ */
+export async function nativePhoto(useCamera, facing = 'rear') {
+  const { Camera, CameraResultType, CameraSource, CameraDirection } = await import('@capacitor/camera');
   const photo = await Camera.getPhoto({
+    direction: facing === 'front' ? CameraDirection.Front : CameraDirection.Rear,
     quality: 85,
     allowEditing: false,
     // Uri, not Base64: the WebView can fetch it straight into a Blob, which
@@ -46,9 +62,11 @@ export const isCancel = (err) => /cancel|no image|no photo/i.test(err?.message |
  * later tick, and a file dialog only opens inside the user gesture that asked
  * for it.
  */
-export function openFileInput(el, useCamera) {
+export function openFileInput(el, useCamera, facing = 'rear') {
   if (!el) return;
-  if (useCamera) el.setAttribute('capture', 'environment');
+  // `user` is the front lens, `environment` the rear — the HTML spec's names
+  // for the same choice `nativePhoto` makes above.
+  if (useCamera) el.setAttribute('capture', facing === 'front' ? 'user' : 'environment');
   else el.removeAttribute('capture');
   // Always `image/*`, never a narrow jpeg/png list: Android cameras and some
   // galleries report vendor mime types a narrow list filters out, and a

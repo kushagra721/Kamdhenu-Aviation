@@ -13,6 +13,7 @@ import Divider from '@mui/material/Divider';
 import useScrollTrigger from '@mui/material/useScrollTrigger';
 import AviationLogo from './AviationLogo';
 import { scrollToSection } from './aviationShared';
+import { readKamdhenuSession } from '../utils/kamdhenuSession';
 
 const NAV_LINKS = [
   { label: 'Products', id: 'products' },
@@ -35,16 +36,53 @@ export default function AviationHeader() {
   const elevated = useScrollTrigger({ disableHysteresis: true, threshold: 12 });
   const [open, setOpen] = React.useState(false);
 
+  /*
+   * THE LANDING PAGE HAS NO REDUX STORE BEHIND IT — main.jsx treats it as a
+   * static page and deliberately skips session hydration, so there is no
+   * selector to ask. Reading the stored token directly is what lets this header
+   * know a session exists.
+   *
+   * Without it the only affordance here was "Login", which sent an
+   * already-signed-in user to a sign-in form: the session was never actually
+   * lost, there was simply no way back into the panel from the home page.
+   *
+   * Read ONCE into state rather than on every render — this is a sticky header
+   * that re-renders on scroll, and localStorage plus a base64 decode on each of
+   * those is wasted work. Nothing can sign in or out while this page is open
+   * (both are full page navigations), so a snapshot cannot go stale.
+   *
+   * `clearExpired: false` because discarding somebody's token as a side effect
+   * of rendering a marketing page is not this component's business — the portal
+   * clears it on its own next load.
+   */
+  const [session] = React.useState(() => readKamdhenuSession({ clearExpired: false }));
+
   const handleNav = (id) => {
     setOpen(false);
     scrollToSection(id);
   };
 
-  const goToLogin = () => {
+  const goToPortal = () => {
     // Full page navigation on purpose — exits landing mode into the Kamdhenu
-    // portal's own sign-in page (aviation-branded).
-    window.location.href = '/kamdhenu/login';
+    // portal, which is a separate root tree (see main.jsx). Signed in, that is
+    // the dashboard; otherwise the aviation-branded sign-in page.
+    window.location.href = session ? '/kamdhenu/dashboard' : '/kamdhenu/login';
   };
+
+  /*
+   * TWO WIDTHS FOR THE SAME BUTTON. "Login" is five characters; "Go to Panel ·
+   * Priya" is nearly four times that, and on a 360px screen it shares the bar
+   * with the logo and the hamburger. So the greeting — which is worth having,
+   * since it confirms WHICH account is signed in — is shown only where there is
+   * room for it, and the narrow screen gets the action alone.
+   *
+   * First name only even on desktop: a full name pushes the hamburger about at
+   * the md breakpoint. Falls back cleanly if the token carries no name.
+   */
+  const ctaShort = session ? 'Go to Panel' : 'Login';
+  const ctaLong = session && session.name
+    ? `Go to Panel · ${String(session.name).trim().split(/\s+/)[0]}`
+    : ctaShort;
 
   return (
     <AppBar
@@ -102,10 +140,10 @@ export default function AviationHeader() {
 
           <Box sx={{ flex: { xs: 1, md: 'none' } }} />
 
-          {/* Login CTA */}
+          {/* Login / back-to-panel CTA — same button, decided by the session */}
           <Button
             variant="contained"
-            onClick={goToLogin}
+            onClick={goToPortal}
             sx={{
               background: 'linear-gradient(135deg, #0a4da3 0%, #2196f3 100%)',
               boxShadow: '0 6px 18px rgba(10, 77, 163, 0.30)',
@@ -115,7 +153,8 @@ export default function AviationHeader() {
               },
             }}
           >
-            Login
+            <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>{ctaLong}</Box>
+            <Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>{ctaShort}</Box>
           </Button>
 
           {/* Mobile hamburger */}
@@ -151,10 +190,10 @@ export default function AviationHeader() {
             <Button
               fullWidth
               variant="contained"
-              onClick={goToLogin}
+              onClick={goToPortal}
               sx={{ background: 'linear-gradient(135deg, #0a4da3 0%, #2196f3 100%)' }}
             >
-              Login
+              {ctaLong}
             </Button>
           </Box>
         </Box>

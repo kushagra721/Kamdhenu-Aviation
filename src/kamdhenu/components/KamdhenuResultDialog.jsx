@@ -31,6 +31,15 @@ export default function KamdhenuResultDialog({
    * what people read first.
    */
   tone = 'error',
+  /**
+   * An optional way OUT of the problem, beside the acknowledgement.
+   *
+   * "Face is not registered" is the case that needed it: telling someone their
+   * face is missing and offering only "OK" leaves them to find Register Face
+   * themselves. A dialog that names a fix should be able to perform it.
+   */
+  actionLabel,
+  onAction,
   onClose,
 }) {
   if (!open) return null;
@@ -56,6 +65,11 @@ export default function KamdhenuResultDialog({
       )}
 
       <div className="modal__actions">
+        {onAction && actionLabel && (
+          <button type="button" className="btn btn--ghost" onClick={onAction}>
+            {actionLabel}
+          </button>
+        )}
         <button type="button" className="btn" onClick={onClose}>
           OK
         </button>

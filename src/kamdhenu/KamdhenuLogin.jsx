@@ -2,7 +2,7 @@ import { useId, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import KamdhenuFooter from './components/KamdhenuFooter.jsx';
 import { isNativeApp } from '../utils/native.js';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import OtpInput from '../components/OtpInput.jsx';
 import { ArrowLeftIcon } from '../components/icons.jsx';
 import {
@@ -11,6 +11,7 @@ import {
   verifyKamdhenuOtp,
   requestKamdhenuMobileOtp,
   verifyKamdhenuMobileOtp,
+  selectKamdhenuAdmin,
 } from '../store/slices/kamdhenuAuthSlice.js';
 
 const RESEND_SECONDS = 30;
@@ -72,6 +73,24 @@ function KamdhenuBrandPanel() {
 export default function KamdhenuLogin() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+
+  /*
+   * ALREADY SIGNED IN -> STRAIGHT TO THE PANEL.
+   *
+   * `bootstrapKamdhenu()` has already hydrated the store from the stored token
+   * by the time this renders, so reaching this screen with a live session means
+   * the person followed a "Login" link that no longer applies to them — from
+   * the public home page, a bookmark, or the browser's back button. Showing
+   * them a sign-in form reads as "your session was lost" when nothing was lost
+   * at all, which is exactly what was reported.
+   *
+   * An effect rather than a render-time <Navigate> so it cannot fight the
+   * navigations the sign-in handlers below already perform on success.
+   */
+  const signedIn = useSelector(selectKamdhenuAdmin);
+  useEffect(() => {
+    if (signedIn) navigate('/kamdhenu/dashboard', { replace: true });
+  }, [signedIn, navigate]);
   // On the Android/iOS app workers sign in with their MOBILE NUMBER + OTP —
   // most have no email, and typing one on site is a poor experience. The web
   // portal is unchanged: email + password, with the OTP toggle.

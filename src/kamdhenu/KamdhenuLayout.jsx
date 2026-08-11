@@ -22,9 +22,15 @@ import {
 /** The bottom bar's four destinations. Every other route is an "inner" page
  *  and gets a back button in the mobile header instead of the identity chip —
  *  a detail or form screen needs a way out that isn't the browser gesture. */
+/* The bottom bar's own destinations — these keep the identity chip in the
+   mobile header, while anything else gets a back button instead. Must stay in
+   step with `KamdhenuBottomNav`'s ITEMS: a bar destination missing from here
+   renders a back button on a top-level tab, which offers to leave a page the
+   user just arrived at from the bar. */
 const ROOT_PATHS = [
   '/kamdhenu/dashboard',
   '/kamdhenu/job-works',
+  '/kamdhenu/attendance/mark',
   '/kamdhenu/equipment-progress',
   '/kamdhenu/more',
 ];

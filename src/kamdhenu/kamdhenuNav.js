@@ -74,7 +74,7 @@ export const NAV = [
     // pages themselves adapt to the role, and the API enforces it.
     roles: ALL,
     children: [
-      { to: '/kamdhenu/attendance/mark', label: 'Marked Attendance', roles: ALL },
+      { to: '/kamdhenu/attendance/mark', label: 'Mark Attendance', roles: ALL },
       { to: '/kamdhenu/attendance/daily', label: 'Daily Attendance', roles: ALL },
       { to: '/kamdhenu/attendance/monthly', label: 'Monthly Attendance', roles: ALL },
       { to: '/kamdhenu/attendance/faces', label: 'Register Face', roles: ALL },

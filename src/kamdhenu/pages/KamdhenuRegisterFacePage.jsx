@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
@@ -7,6 +9,7 @@ import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import Modal from '../../components/Modal.jsx';
 import { isNativeApp } from '../../utils/native.js';
 import { scanFace } from '../../native/faceScanner.js';
+import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { CameraIcon } from '../../components/icons.jsx';
 
 /**
@@ -18,9 +21,21 @@ import { CameraIcon } from '../../components/icons.jsx';
  * that is required, not merely a small screen: a phone browser is web too, and
  * blocking by viewport width would be both wrong and easy to defeat by
  * rotating the device.
+ *
+ * TWO SHAPES, BY ROLE. A SUPERVISOR gets the roster and enrols whoever they
+ * pick — the face is stored against the SELECTED member, and the server
+ * re-derives that target rather than trusting the posted id. A WORKER gets no
+ * list at all: their own card and one button, because the only face they may
+ * enrol is their own and a list of one is just a list to scroll past.
  */
 export default function KamdhenuRegisterFacePage() {
   const native = isNativeApp();
+  const location = useLocation();
+  const admin = useSelector(selectKamdhenuAdmin);
+  const isWorker = admin?.role === 'MEMBER';
+  // Arrives from the Marked Attendance picker's "Add face", so the supervisor
+  // lands on the member they were already trying to punch.
+  const registerFor = location.state?.registerFor || null;
 
   const [rows, setRows] = useState([]);
   const [search, setSearch] = useState('');
@@ -53,6 +68,23 @@ export default function KamdhenuRegisterFacePage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  /*
+   * One target, no choice to make — open the capture straight away.
+   *   worker      the only face they may enrol is their own
+   *   registerFor the supervisor already chose, on the previous screen
+   * Guarded on `target` so re-renders during the capture do not reopen it.
+   */
+  useEffect(() => {
+    if (target || rows.length === 0) return;
+    const only = isWorker ? rows[0] : registerFor ? rows.find((r) => r.id === registerFor) : null;
+    if (!only) return;
+    if (!native) { setWebBlocked(true); return; }
+    setPhoto(null);
+    setTarget(only);
+    // `rows` is the trigger: it is what turns an id into a member to enrol.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, isWorker, registerFor, native]);
 
   const startRegister = (member) => {
     if (!native) {
@@ -134,6 +166,32 @@ export default function KamdhenuRegisterFacePage() {
     >
       {error && <div className="alert alert--error">{error}</div>}
 
+      {isWorker ? (
+        <div className="panel kerp-att-self">
+          {loading ? (
+            <div className="panel__empty"><span className="spinner" /> Loading…</div>
+          ) : (
+            <>
+              <div className="kerp-att-self__head">
+                <h2 className="panel__title">{rows[0]?.name || admin?.name}</h2>
+                <p className="kerp-att-self__sub">
+                  {rows[0]?.faceRegistered
+                    ? 'Your face is registered. Capture again to replace it.'
+                    : 'No face registered yet.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => rows[0] && startRegister(rows[0])}
+                disabled={!rows[0]}
+              >
+                <CameraIcon size={15} /> {rows[0]?.faceRegistered ? 'Update my face' : 'Register my face'}
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
       <KamdhenuDataTable
         columns={columns}
         rows={rows}
@@ -142,6 +200,7 @@ export default function KamdhenuRegisterFacePage() {
         mobileColumns={['name', 'role', 'faceRegistered', 'action']}
         emptyText="No members found."
       />
+      )}
 
       {/* Capture → preview → Retake / Confirm, using the shared picker so the
           native camera path is the one the rest of the app already uses. */}
@@ -159,7 +218,11 @@ export default function KamdhenuRegisterFacePage() {
               </div>
             </>
           ) : (
-            <KamdhenuImagePicker onPick={(e) => setPhoto(e.target.files?.[0] || null)} />
+            <KamdhenuImagePicker
+              cameraOnly
+              facing={isWorker ? 'front' : 'rear'}
+              onPick={(e) => setPhoto(e.target.files?.[0] || null)}
+            />
           )}
         </Modal>
       )}
