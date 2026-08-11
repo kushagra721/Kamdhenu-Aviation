@@ -1,7 +1,8 @@
 import Modal from '../../components/Modal.jsx';
 
 /**
- * The outcome of an action that PARTLY or WHOLLY failed, with the reason.
+ * The outcome of an action the user must read — a refusal, a partial result, or
+ * a confirmation worth pausing on.
  *
  * WHY THIS EXISTS RATHER THAN A TOAST: a toast is right for "saved" — a fact
  * you do not need to act on, that may safely scroll past. A refused delete is
@@ -20,7 +21,16 @@ export default function KamdhenuResultDialog({
   message,
   items = [],
   itemsLabel = 'Kept:',
-  tone = 'error', // 'error' | 'warning'
+  /*
+   * 'error' | 'warning' | 'success'
+   *
+   * SUCCESS WAS MISSING AND IT MATTERED: the attendance pages pass
+   * `tone: 'success'` after a punch, which fell through to the ✗ glyph — so
+   * "Marked OUT · Out at 11:20" rendered as a failure. A dialog whose icon
+   * contradicts its message is worse than no icon at all, because the icon is
+   * what people read first.
+   */
+  tone = 'error',
   onClose,
 }) {
   if (!open) return null;
@@ -29,7 +39,7 @@ export default function KamdhenuResultDialog({
     <Modal title={title} onClose={onClose}>
       <div className={`kerp-result kerp-result--${tone}`}>
         <span className="kerp-result__icon" aria-hidden="true">
-          {tone === 'warning' ? '!' : '×'}
+          {tone === 'success' ? '✓' : tone === 'warning' ? '!' : '×'}
         </span>
         <p className="kerp-result__message">{message}</p>
       </div>

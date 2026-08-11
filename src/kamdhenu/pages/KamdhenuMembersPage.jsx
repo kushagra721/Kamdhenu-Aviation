@@ -255,6 +255,28 @@ export default function KamdhenuMembersPage() {
     { key: 'mobile', label: 'Mobile', render: (r) => r.mobile || '—' },
     { key: 'role', label: 'Role' },
     { key: 'siteName', label: 'Site', render: (r) => r.siteName || '—' },
+    {
+      key: 'photoUrl',
+      label: 'Profile Pic',
+      render: (r) =>
+        r.photoUrl ? (
+          <img className="kerp-member__avatar" src={r.photoUrl} alt={`${r.name}'s profile`} loading="lazy" />
+        ) : (
+          <span className="kerp-att__nopic">No image</span>
+        ),
+    },
+    {
+      key: 'faceRegistered',
+      // The DESCRIPTOR ITSELF is never sent to the browser — it is biometric
+      // data and nothing here can use it. The column reports whether one is on
+      // file, and when it was captured.
+      label: 'Face ID',
+      render: (r) => (
+        <span className={`tag ${r.faceRegistered ? 'kerp-att--present' : 'kerp-att--absent'}`}>
+          {r.faceRegistered ? 'Registered' : 'Not registered'}
+        </span>
+      ),
+    },
   ];
 
   return (

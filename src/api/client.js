@@ -207,6 +207,32 @@ async function kamdhenuRequest(path, { method = 'GET', body, auth = true, signal
   return data;
 }
 
+/** Multipart POST on the kamdhenu lane — a photo plus plain fields in one
+ *  request. `kamdhenuRequest` JSON-encodes, which a File cannot survive. */
+async function kamdhenuMultipart(path, { photo, ...fields }) {
+  const form = new FormData();
+  if (photo) form.append('files', photo);
+  Object.entries(fields).forEach(([k, v]) => v !== undefined && v !== null && form.append(k, v));
+  const headers = {};
+  const token = kamdhenuTokenStore.get();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res;
+  try {
+    res = await fetch(`${API_URL}/kamdhenu${path}`, { method: 'POST', headers, body: form });
+  } catch {
+    throw new Error(unreachableMessage());
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(data.message || 'Request failed');
+    error.status = res.status;
+    error.fields = data.errors;
+    throw error;
+  }
+  return data;
+}
+
 export const kamdhenuApi = {
   loginWithPassword: (email, password) =>
     kamdhenuRequest('/auth/login/password', { method: 'POST', body: { email, password }, auth: false }),
@@ -340,6 +366,23 @@ export const kamdhenuApi = {
       throw error;
     }
     return data;
+  },
+  /**
+   * Attendance.
+   *
+   * `mark` and `registerFace` are MULTIPART, not JSON: the captured photo goes
+   * up with the punch in one request, so a verified face and the record it
+   * authorised can never be split across two calls. Everything else is a plain
+   * page bundle — one request per screen.
+   */
+  attendance: {
+    today: (params, opts) => kamdhenuRequest(`/attendance/today${qs(params)}`, opts),
+    daily: (params, opts) => kamdhenuRequest(`/attendance/daily${qs(params)}`, opts),
+    monthly: (params, opts) => kamdhenuRequest(`/attendance/monthly${qs(params)}`, opts),
+    faces: (params, opts) => kamdhenuRequest(`/attendance/faces${qs(params)}`, opts),
+    removeFace: (userId) => kamdhenuRequest(`/attendance/faces/${userId}`, { method: 'DELETE' }),
+    mark: (payload) => kamdhenuMultipart('/attendance/mark', payload),
+    registerFace: (payload) => kamdhenuMultipart('/attendance/faces', payload),
   },
   stock: (params, opts) => kamdhenuRequest(`/stock${qs(params)}`, opts),
   dashboard: () => kamdhenuRequest('/dashboard'),

@@ -31,6 +31,12 @@ const KamdhenuEquipmentProgressPage = lazy(() => import('./pages/KamdhenuEquipme
 const KamdhenuMarkDonePage = lazy(() => import('./pages/KamdhenuMarkDonePage.jsx'));
 const KamdhenuVoucherViewPage = lazy(() => import('./pages/KamdhenuVoucherViewPage.jsx'));
 const KamdhenuStockPage = lazy(() => import('./pages/KamdhenuStockPage.jsx'));
+// Attendance — lazy like every other page tree, so the module costs nothing
+// to a session that never opens it.
+const KamdhenuMarkAttendancePage = lazy(() => import('./pages/KamdhenuMarkAttendancePage.jsx'));
+const KamdhenuDailyAttendancePage = lazy(() => import('./pages/KamdhenuDailyAttendancePage.jsx'));
+const KamdhenuMonthlyAttendancePage = lazy(() => import('./pages/KamdhenuMonthlyAttendancePage.jsx'));
+const KamdhenuRegisterFacePage = lazy(() => import('./pages/KamdhenuRegisterFacePage.jsx'));
 const KamdhenuReportsPage = lazy(() => import('./pages/KamdhenuReportsPage.jsx'));
 const KamdhenuSettingsPage = lazy(() => import('./pages/KamdhenuSettingsPage.jsx'));
 const KamdhenuMorePage = lazy(() => import('./pages/KamdhenuMorePage.jsx'));
@@ -123,6 +129,10 @@ export default function KamdhenuApp({ nativeEntryPath }) {
         <Route path="material-out/:id/edit" element={adminOrSupervisor(<KamdhenuMaterialOutFormPage />)} />
 
         <Route path="stock" element={<KamdhenuStockPage />} />
+        <Route path="attendance/mark" element={<KamdhenuMarkAttendancePage />} />
+        <Route path="attendance/daily" element={<KamdhenuDailyAttendancePage />} />
+        <Route path="attendance/monthly" element={<KamdhenuMonthlyAttendancePage />} />
+        <Route path="attendance/faces" element={<KamdhenuRegisterFacePage />} />
         <Route path="reports" element={adminOrSupervisor(<KamdhenuReportsPage />)} />
         <Route path="settings" element={adminOnly(<KamdhenuSettingsPage />)} />
 

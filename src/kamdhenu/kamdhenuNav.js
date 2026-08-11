@@ -8,6 +8,7 @@ import {
   DatabaseIcon,
   ReportsIcon,
   SettingsIcon,
+  CameraIcon,
 } from '../components/icons.jsx';
 
 /**
@@ -61,6 +62,22 @@ export const NAV = [
       { to: '/kamdhenu/material-in', label: 'Material IN', roles: ALL },
       { to: '/kamdhenu/material-out', label: 'Material OUT', roles: ALL },
       { to: '/kamdhenu/stock', label: 'Material Stock', roles: ALL },
+    ],
+  },
+  {
+    type: 'group',
+    key: 'attendance',
+    label: 'Attendance',
+    Icon: CameraIcon,
+    // Every tier: a worker marks their own attendance, so gating the group to
+    // ADMIN/SUPERVISOR would hide the one screen the module exists for. The
+    // pages themselves adapt to the role, and the API enforces it.
+    roles: ALL,
+    children: [
+      { to: '/kamdhenu/attendance/mark', label: 'Marked Attendance', roles: ALL },
+      { to: '/kamdhenu/attendance/daily', label: 'Daily Attendance', roles: ALL },
+      { to: '/kamdhenu/attendance/monthly', label: 'Monthly Attendance', roles: ALL },
+      { to: '/kamdhenu/attendance/faces', label: 'Register Face', roles: ALL },
     ],
   },
   { type: 'link', to: '/kamdhenu/reports', label: 'Reports', Icon: ReportsIcon, roles: ['ADMIN'] },

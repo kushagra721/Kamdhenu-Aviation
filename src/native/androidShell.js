@@ -75,7 +75,24 @@ const setupStatusBar = async () => {
     const { StatusBar } = await import('@capacitor/status-bar');
     // Stop overlaying FIRST, so the colour lands on a bar that has its own
     // space rather than on a transparent strip.
-    await StatusBar.setOverlaysWebView({ overlay: false });
+
+    /*
+     * OVERLAY, and the inset comes from CSS.
+     *
+     * This used to be `overlay: false`, which asks Android to inset the WebView
+     * natively. That inset is computed ONCE and never revisited — so when the
+     * status bar GROWS (an in-progress call banner, a screen-recording chip, a
+     * folding phone changing display) the header slides underneath it. That is
+     * the overlap reported on a Galaxy Fold and during a call, and it explains
+     * why it only ever appeared on "some devices".
+     *
+     * `env(safe-area-inset-top)` is maintained by the system and updates as the
+     * bar changes, so the header re-pads itself live. The rule lives in
+     * `global.css` under `.native-app`, which means the browser build is
+     * untouched. Do NOT re-add the native inset alongside it — the two stack
+     * and double-pad, which is the trap the old comment warned about.
+     */
+    await StatusBar.setOverlaysWebView({ overlay: true });
   } catch (err) {
     console.warn('[native] status bar inset skipped:', err?.message || err);
   }

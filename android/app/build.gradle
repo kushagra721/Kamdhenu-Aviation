@@ -14,6 +14,10 @@ android {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+            // TFLite maps the model straight out of the APK. A compressed
+            // asset cannot be memory-mapped, so without this the interpreter
+            // fails to load with a misleading "not a valid flatbuffer" error.
+            noCompress 'tflite'
         }
     }
     buildTypes {
@@ -40,6 +44,18 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+
+    // ---- Face recognition (attendance) ------------------------------------
+    // ML Kit finds and crops the face; TensorFlow Lite turns that crop into the
+    // 128-float embedding the server stores and compares. ML Kit alone cannot
+    // produce an embedding — it detects faces and landmarks, nothing more.
+    //
+    // `face-detection` is the BUNDLED model (~16 MB in the APK) rather than the
+    // Play-Services-downloaded one: attendance is marked on site, often with no
+    // usable network, and a first-run model download that silently fails would
+    // leave a worker unable to clock in.
+    implementation 'com.google.mlkit:face-detection:16.1.7'
+    implementation 'org.tensorflow:tensorflow-lite:2.16.1'
 }
 
 apply from: 'capacitor.build.gradle'
