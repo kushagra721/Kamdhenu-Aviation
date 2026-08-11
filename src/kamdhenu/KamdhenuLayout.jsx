@@ -49,6 +49,18 @@ const CRUMB_LABELS = {
   'material-in': 'Material IN',
   'material-out': 'Material OUT',
   stock: 'Material Stock',
+  'equipment-progress': 'Equipment Progress',
+  'mark-done': 'Mark As Done',
+  // Attendance. Every segment here was missing, so both crumbs fell through to
+  // the 'Details' fallback and the header read "Details / Details" on all four
+  // pages — and, because `titleFromCrumbs` treats Details as generic, the
+  // mobile back-button title was wrong too. A route added without a label here
+  // is silently unnamed; the fallback hides it rather than failing.
+  attendance: 'Attendance',
+  mark: 'Mark Attendance',
+  daily: 'Daily Attendance',
+  monthly: 'Monthly Attendance',
+  faces: 'Register Face',
   reports: 'Reports',
   settings: 'Settings',
   more: 'More',

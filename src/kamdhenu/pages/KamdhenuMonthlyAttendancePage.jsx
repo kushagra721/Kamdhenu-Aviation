@@ -1,59 +1,109 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { kamdhenuApi } from '../../api/client.js';
-import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
-import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
-
-const time = (iso) =>
-  iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '—';
-const dayLabel = (d) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+import { exportCsv } from '../components/kamdhenuExport.js';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  SearchIcon,
+  DownloadIcon,
+  CheckIcon,
+  XIcon,
+  ClockIcon,
+  // Stand-ins rather than new art: GroupsIcon is already this app's "people"
+  // glyph and ActivityIcon its trend line.
+  GroupsIcon,
+  ActivityIcon,
+} from '../../components/icons.jsx';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /**
- * MONTHLY ATTENDANCE — one worker, one month, every calendar day present.
+ * The three statuses this ERP actually produces, from `statusFor` on the
+ * server: no IN → ABSENT, IN with no OUT → INCOMPLETE, both → PRESENT.
  *
- * A day with no record shows as ABSENT rather than being missing, so the month
- * is always complete and the totals add up. Days that have not happened yet
- * are marked `future` by the server and carry no status — a Thursday next week
- * is not an absence.
+ * The reference design carried Late / Half Day / Leave / Holiday / Weekly Off
+ * as well. None of those exist here — there is no shift time to be late
+ * against, no leave model and no roster — so they are deliberately absent
+ * rather than rendered as cells that could never be filled.
+ */
+const STATUS = {
+  PRESENT: { code: 'P', label: 'Present', cls: 'present' },
+  INCOMPLETE: { code: 'I', label: 'Incomplete', cls: 'incomplete' },
+  ABSENT: { code: 'A', label: 'Absent', cls: 'absent' },
+};
+
+const initials = (name) =>
+  String(name || '?')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+
+/**
+ * MONTHLY ATTENDANCE — the whole team as a matrix: workers down the side,
+ * every calendar day across, one status per cell.
  *
- * A worker (MEMBER tier) gets their own month whatever they ask for; the
- * server forces the id, so there is no picker for them to misuse.
+ * Replaces a one-worker-per-month table that answered "how did this person
+ * do". This answers "how did the site do", which is the question a supervisor
+ * standing in front of the board actually has.
+ *
+ * THE FIRST COLUMN IS STICKY and the day grid scrolls under it, because a name
+ * is what makes a row readable and 31 columns will never fit. Mobile / Role
+ * are sticky too — until you scroll, at which point they collapse away to give
+ * the calendar the width instead. See `scrolled` below.
  */
 export default function KamdhenuMonthlyAttendancePage() {
   const admin = useSelector(selectKamdhenuAdmin);
   const isWorker = admin?.role === 'MEMBER';
+  const isAdmin = admin?.role === 'ADMIN';
 
   const now = new Date();
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
-  const [userId, setUserId] = useState('');
-  const [members, setMembers] = useState([]);
+  const [search, setSearch] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [siteId, setSiteId] = useState('');
+  const [sites, setSites] = useState([]);
+  const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [cell, setCell] = useState(null); // the tapped cell's readout
+  const [busyExport, setBusyExport] = useState(false);
 
-  // The member picker's options. Only a supervisor/admin has one, so a worker
-  // never pays for this request.
+  /* Collapses Mobile and Role once the grid is scrolled off its start. They
+     are identity, useful while you are reading names and pure width once you
+     are reading dates — which is exactly when the calendar needs it. */
+  const [scrolled, setScrolled] = useState(false);
+
   useEffect(() => {
-    if (isWorker) return;
-    kamdhenuApi.attendance
-      .faces({ pageSize: 100 })
-      .then((res) => {
-        setMembers(res.members || []);
-        setUserId((cur) => cur || res.members?.[0]?.id || '');
-      })
-      .catch(() => setMembers([]));
-  }, [isWorker]);
+    const t = setTimeout(() => { setDebounced(search.trim()); setPage(1); }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // Only an ADMIN may filter by site — a supervisor is pinned to their own by
+  // the server, so a picker could only ever mislead them.
+  useEffect(() => {
+    if (!isAdmin) return;
+    kamdhenuApi.sites
+      .listAll()
+      .then((res) => setSites(res.sites || []))
+      .catch(() => setSites([]));
+  }, [isAdmin]);
 
   const load = useCallback(async () => {
-    if (!isWorker && !userId) return;
     setLoading(true);
     setError('');
     try {
-      const res = await kamdhenuApi.attendance.monthly({ month, year, userId: isWorker ? undefined : userId });
+      const res = await kamdhenuApi.attendance.monthlyMatrix({
+        month, year, page, pageSize: 20,
+        q: debounced || undefined,
+        siteId: siteId || undefined,
+      });
       setData(res);
     } catch (err) {
       setError(err.message || 'Could not load attendance');
@@ -61,86 +111,258 @@ export default function KamdhenuMonthlyAttendancePage() {
     } finally {
       setLoading(false);
     }
-  }, [isWorker, userId, month, year]);
+  }, [month, year, page, debounced, siteId]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  const columns = [
-    { key: 'date', label: 'Date', render: (r) => <span className="task-table__name">{dayLabel(r.date)}</span> },
-    { key: 'inAt', label: 'In', render: (r) => time(r.inAt) },
-    { key: 'outAt', label: 'Out', render: (r) => time(r.outAt) },
-    { key: 'workHours', label: 'Work Hour', render: (r) => r.workHours || '—' },
-    {
-      key: 'status',
-      label: 'Status',
-      render: (r) =>
-        r.status ? <span className={`tag kerp-att--${String(r.status).toLowerCase()}`}>{r.status}</span> : <span className="kerp-att__nopic">—</span>,
-    },
-  ];
+  const stepMonth = (delta) => {
+    setPage(1);
+    setCell(null);
+    const d = new Date(Date.UTC(year, month - 1 + delta, 1));
+    setMonth(d.getUTCMonth() + 1);
+    setYear(d.getUTCFullYear());
+  };
 
-  const years = Array.from({ length: 5 }, (_, i) => now.getFullYear() - i);
+  const onScroll = (e) => {
+    const next = e.currentTarget.scrollLeft > 8;
+    // Guarded so a scroll event per frame does not re-render the whole matrix.
+    setScrolled((cur) => (cur === next ? cur : next));
+  };
+
+  const days = data?.days || [];
+  const members = data?.members || [];
+  const summary = data?.summary;
+
+  const cards = useMemo(() => {
+    if (!summary) return [];
+    return [
+      { key: 'total', label: 'Total employees', value: summary.totalEmployees, cls: 'slate', Icon: GroupsIcon },
+      { key: 'present', label: 'Present', value: summary.present, cls: 'present', Icon: CheckIcon },
+      { key: 'incomplete', label: 'Incomplete', value: summary.incomplete, cls: 'incomplete', Icon: ClockIcon },
+      { key: 'absent', label: 'Absent', value: summary.absent, cls: 'absent', Icon: XIcon },
+      { key: 'rate', label: 'Attendance rate', value: `${summary.attendanceRate}%`, cls: 'rate', Icon: ActivityIcon },
+    ];
+  }, [summary]);
+
+  /* Exports what is on screen — this page's members, one column per day —
+     rather than re-querying, since the matrix IS the report. */
+  const onExport = async () => {
+    if (!members.length) return;
+    setBusyExport(true);
+    try {
+      // `exportCsv` takes column descriptors, so the day columns are built the
+      // same way the table builds them — one definition of what a cell says.
+      const columns = [
+        { key: 'name', label: 'Employee' },
+        { key: 'mobile', label: 'Mobile' },
+        { key: 'role', label: 'Role' },
+        { key: 'siteName', label: 'Site' },
+        ...days.map((d, i) => ({
+          key: `d${d.day}`,
+          label: String(d.day).padStart(2, '0'),
+          value: (m) => STATUS[m.cells[i]]?.code || '',
+        })),
+        { key: 'present', label: 'Present' },
+        { key: 'incomplete', label: 'Incomplete' },
+        { key: 'absent', label: 'Absent' },
+      ];
+      await exportCsv(`attendance-${year}-${String(month).padStart(2, '0')}`, columns, members);
+    } finally {
+      setBusyExport(false);
+    }
+  };
+
+  const monthLabel = `${MONTHS[month - 1]} ${year}`;
 
   return (
-    <KamdhenuListPage
-      title="Monthly Attendance"
-      count={data?.summary?.workingDays ?? null}
-      countLabel="Days so far"
-      filters={
-        <>
-          <div className="field">
-            <label className="field__label">Month</label>
-            <select className="input" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-              {MONTHS.map((label, i) => <option key={label} value={i + 1}>{label}</option>)}
-            </select>
+    <div className="page">
+      {/* NO PAGE HEADING. The layout's breadcrumb and header already say
+          "Attendance / Monthly Attendance"; repeating it here pushed the
+          controls into a second column and cost a screenful before any data.
+          Dropping it is also what lets month / search / site / export sit on
+          ONE row — they were wrapping around the title, not overflowing. */}
+      <div className="kerp-mon__bar">
+        <div className="kerp-mon__controls">
+          <div className="kerp-mon__month">
+            <button type="button" className="icon-btn" onClick={() => stepMonth(-1)} aria-label="Previous month">
+              <ChevronLeftIcon size={16} />
+            </button>
+            <span className="kerp-mon__month-label">{monthLabel}</span>
+            <button type="button" className="icon-btn" onClick={() => stepMonth(1)} aria-label="Next month">
+              <ChevronRightIcon size={16} />
+            </button>
           </div>
-          <div className="field">
-            <label className="field__label">Year</label>
-            <select className="input" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-              {years.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
-          </div>
-          {/* Withheld from a worker — the server pins them to their own record,
-              so a picker could only ever mislead. */}
+
           {!isWorker && (
-            <div className="field">
-              <label className="field__label">Member</label>
-              <select className="input" value={userId} onChange={(e) => setUserId(e.target.value)}>
-                {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+            <div className="kerp-mon__search">
+              <SearchIcon size={15} />
+              <input
+                className="input"
+                type="search"
+                value={search}
+                placeholder="Search employee…"
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
           )}
-        </>
-      }
-      beforeFilters={
-        data && (
-          <div className="kerp-att__monthhead">
-            <div>
-              <h2 className="panel__title">{data.worker?.name}</h2>
-              <p className="kerp-att-self__sub">
-                {MONTHS[data.month - 1]} {data.year}
-                {data.worker?.siteName ? ` · ${data.worker.siteName}` : ''}
-              </p>
-            </div>
-            <div className="kerp-att__summary">
-              <span><strong>{data.summary.present}</strong> Present</span>
-              <span><strong>{data.summary.incomplete}</strong> Incomplete</span>
-              <span><strong>{data.summary.absent}</strong> Absent</span>
-              <span><strong>{data.summary.totalHours}</strong> Total</span>
-            </div>
-          </div>
-        )
-      }
-    >
+
+          {isAdmin && (
+            <select
+              className="input kerp-mon__site"
+              value={siteId}
+              onChange={(e) => { setSiteId(e.target.value); setPage(1); }}
+            >
+              <option value="">All sites</option>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.siteName}</option>)}
+            </select>
+          )}
+
+          <button
+            type="button"
+            className="btn"
+            onClick={onExport}
+            disabled={busyExport || !members.length}
+          >
+            {busyExport ? <span className="spinner" /> : <><DownloadIcon size={15} /> Export</>}
+          </button>
+        </div>
+      </div>
+
       {error && <div className="alert alert--error">{error}</div>}
-      <KamdhenuDataTable
-        columns={columns}
-        rows={data?.days || []}
-        loading={loading}
-        showSerial={false}
-        emptyText="No attendance records for this month."
-      />
-    </KamdhenuListPage>
+
+      <div className="kerp-mon__stats">
+        {cards.map(({ key, label, value, cls, Icon }) => (
+          <div key={key} className={`kerp-mon__stat kerp-mon__stat--${cls}`}>
+            <span className="kerp-mon__stat-icon"><Icon size={16} /></span>
+            <span className="kerp-mon__stat-value">{value}</span>
+            <span className="kerp-mon__stat-label">{label}</span>
+          </div>
+        ))}
+      </div>
+
+      <section className="panel kerp-mon__panel">
+        <div className="kerp-mon__panel-head">
+          <div>
+            <h2 className="panel__title">Daily Attendance Matrix</h2>
+            <p className="kerp-mon__panel-sub">{monthLabel} · tap any cell for a quick status readout</p>
+          </div>
+          <ul className="kerp-mon__legend">
+            {Object.entries(STATUS).map(([k, v]) => (
+              <li key={k}>
+                <span className={`kerp-mon__chip kerp-mon__chip--${v.cls}`}>{v.code}</span> {v.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {loading ? (
+          <div className="panel__empty"><span className="spinner" /> Loading…</div>
+        ) : members.length === 0 ? (
+          <div className="panel__empty">No employees found for this month.</div>
+        ) : (
+          <div
+            className={`kerp-mon__scroll ${scrolled ? 'is-scrolled' : ''}`}
+            onScroll={onScroll}
+          >
+            <table className="kerp-mon__table">
+              <thead>
+                <tr>
+                  <th className="kerp-mon__c-name">Employee</th>
+                  <th className="kerp-mon__c-id">Mobile</th>
+                  <th className="kerp-mon__c-role">Role</th>
+                  {days.map((d) => (
+                    <th
+                      key={d.day}
+                      className={`kerp-mon__c-day${d.today ? ' is-today' : ''}${d.weekend ? ' is-weekend' : ''}`}
+                    >
+                      <span className="kerp-mon__dnum">{String(d.day).padStart(2, '0')}</span>
+                      <span className="kerp-mon__dow">{d.dow}</span>
+                    </th>
+                  ))}
+                  <th className="kerp-mon__c-sum kerp-mon__c-sum--present">Present</th>
+                  <th className="kerp-mon__c-sum kerp-mon__c-sum--incomplete">Incomp.</th>
+                  <th className="kerp-mon__c-sum kerp-mon__c-sum--absent">Absent</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((m) => (
+                  <tr key={m.userId}>
+                    <td className="kerp-mon__c-name">
+                      <span className="kerp-mon__who">
+                        {m.photoUrl
+                          ? <img className="kerp-mon__avatar" src={m.photoUrl} alt="" loading="lazy" />
+                          : <span className="kerp-mon__avatar kerp-mon__avatar--txt">{initials(m.name)}</span>}
+                        <span className="kerp-mon__nm">{m.name}</span>
+                      </span>
+                    </td>
+                    <td className="kerp-mon__c-id">{m.mobile || '—'}</td>
+                    <td className="kerp-mon__c-role"><span className="kerp-mon__rolepill">{m.role || '—'}</span></td>
+
+                    {days.map((d, i) => {
+                      const st = STATUS[m.cells[i]];
+                      return (
+                        <td
+                          key={d.day}
+                          className={`kerp-mon__c-day${d.today ? ' is-today' : ''}${d.weekend ? ' is-weekend' : ''}`}
+                        >
+                          {st ? (
+                            <button
+                              type="button"
+                              className={`kerp-mon__chip kerp-mon__chip--${st.cls}`}
+                              onClick={() => setCell({ name: m.name, day: d.day, label: st.label })}
+                              title={`${m.name} · ${String(d.day).padStart(2, '0')} ${MONTHS[month - 1]} · ${st.label}`}
+                            >
+                              {st.code}
+                            </button>
+                          ) : (
+                            // A day that has not happened yet is not an absence.
+                            <span className="kerp-mon__chip kerp-mon__chip--future">·</span>
+                          )}
+                        </td>
+                      );
+                    })}
+
+                    <td className="kerp-mon__c-sum kerp-mon__c-sum--present">{m.present}</td>
+                    <td className="kerp-mon__c-sum kerp-mon__c-sum--incomplete">{m.incomplete}</td>
+                    <td className="kerp-mon__c-sum kerp-mon__c-sum--absent">{m.absent}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {cell && (
+          <div className="kerp-mon__readout" role="status">
+            <strong>{cell.name}</strong> · {String(cell.day).padStart(2, '0')} {monthLabel} · {cell.label}
+            <button type="button" className="icon-btn" onClick={() => setCell(null)} aria-label="Dismiss">
+              <XIcon size={14} />
+            </button>
+          </div>
+        )}
+
+        {data?.pagination?.totalPages > 1 && (
+          <div className="kerp-mon__pager">
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeftIcon size={14} /> Prev
+            </button>
+            <span>Page {data.pagination.page} of {data.pagination.totalPages}</span>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              disabled={page >= data.pagination.totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next <ChevronRightIcon size={14} />
+            </button>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

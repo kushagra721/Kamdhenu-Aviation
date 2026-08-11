@@ -379,6 +379,9 @@ export const kamdhenuApi = {
     today: (params, opts) => kamdhenuRequest(`/attendance/today${qs(params)}`, opts),
     daily: (params, opts) => kamdhenuRequest(`/attendance/daily${qs(params)}`, opts),
     monthly: (params, opts) => kamdhenuRequest(`/attendance/monthly${qs(params)}`, opts),
+    // The whole-team matrix — a different shape from `monthly`, which is one
+    // worker's month in full detail.
+    monthlyMatrix: (params, opts) => kamdhenuRequest(`/attendance/monthly-matrix${qs(params)}`, opts),
     faces: (params, opts) => kamdhenuRequest(`/attendance/faces${qs(params)}`, opts),
     removeFace: (userId) => kamdhenuRequest(`/attendance/faces/${userId}`, { method: 'DELETE' }),
     mark: (payload) => kamdhenuMultipart('/attendance/mark', payload),

@@ -114,6 +114,22 @@ export const ChevronRightIcon = ({ size, ...p }) => (
   </svg>
 );
 
+/** The mirror of ChevronRightIcon — the month stepper needs a matched pair,
+ *  and ArrowLeftIcon beside a chevron reads as two different controls. */
+export const ChevronLeftIcon = ({ size, ...p }) => (
+  <svg {...base(size)} {...p}>
+    <path d="m15 6-6 6 6 6" />
+  </svg>
+);
+
+/** Used for an attendance day that was punched IN but never OUT. */
+export const ClockIcon = ({ size, ...p }) => (
+  <svg {...base(size)} {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);
+
 export const TaskIcon = ({ size, ...p }) => (
   <svg {...base(size)} {...p}>
     <rect x="4" y="4" width="16" height="16" rx="3" />

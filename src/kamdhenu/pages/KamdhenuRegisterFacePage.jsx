@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { kamdhenuApi } from '../../api/client.js';
@@ -73,12 +73,28 @@ export default function KamdhenuRegisterFacePage() {
    * One target, no choice to make — open the capture straight away.
    *   worker      the only face they may enrol is their own
    *   registerFor the supervisor already chose, on the previous screen
-   * Guarded on `target` so re-renders during the capture do not reopen it.
+   *
+   * THIS USED TO REOPEN FOREVER. `confirm()` clears `target` and then reloads
+   * the list; the new `rows` re-ran this effect, which found the same single
+   * member and opened the camera again — so finishing a registration launched
+   * another one, and the only way out was to leave the page. Two guards, and
+   * both are needed:
+   *
+   *   `openedRef`   fires at most ONCE per visit. This is the actual fix for
+   *                 the loop: the post-save reload cannot reopen anything.
+   *   faceRegistered  never auto-opens for somebody already enrolled. Landing
+   *                 on this page is not a request to REPLACE a face that is
+   *                 already on file; the row's Update button is.
+   *
+   * Re-enrolling deliberately still works — it is just an explicit tap.
    */
+  const openedRef = useRef(false);
   useEffect(() => {
-    if (target || rows.length === 0) return;
+    if (openedRef.current || target || rows.length === 0) return;
     const only = isWorker ? rows[0] : registerFor ? rows.find((r) => r.id === registerFor) : null;
     if (!only) return;
+    openedRef.current = true;
+    if (only.faceRegistered) return;
     if (!native) { setWebBlocked(true); return; }
     setPhoto(null);
     setTarget(only);
@@ -123,7 +139,24 @@ export default function KamdhenuRegisterFacePage() {
   };
 
   const columns = [
-    { key: 'name', label: 'Member', render: (r) => <span className="task-table__name">{r.name}</span> },
+    {
+      key: 'name',
+      label: 'Member',
+      // The enrolled picture beside the name, so a supervisor scanning the list
+      // can see WHO is on file rather than only that somebody is.
+      render: (r) => (
+        <span className="kerp-face-cell">
+          {r.faceRegistered && r.photoUrl ? (
+            <img className="kerp-face-cell__img" src={r.photoUrl} alt="" loading="lazy" />
+          ) : (
+            <span className="kerp-face-cell__img kerp-face-cell__img--empty">
+              <CameraIcon size={13} />
+            </span>
+          )}
+          <span className="task-table__name">{r.name}</span>
+        </span>
+      ),
+    },
     { key: 'role', label: 'Role' },
     { key: 'siteName', label: 'Site', render: (r) => r.siteName || '—' },
     {
@@ -172,13 +205,34 @@ export default function KamdhenuRegisterFacePage() {
             <div className="panel__empty"><span className="spinner" /> Loading…</div>
           ) : (
             <>
-              <div className="kerp-att-self__head">
-                <h2 className="panel__title">{rows[0]?.name || admin?.name}</h2>
-                <p className="kerp-att-self__sub">
-                  {rows[0]?.faceRegistered
-                    ? 'Your face is registered. Capture again to replace it.'
-                    : 'No face registered yet.'}
-                </p>
+              <div className="kerp-face-self">
+                {/* THE ENROLLED PICTURE. `photoUrl` is what the capture stored
+                    alongside the descriptor, so showing it is how somebody
+                    confirms the right face is on file — a status word alone
+                    cannot tell you it enrolled the person standing next to
+                    them. The descriptor itself never leaves the server. */}
+                {rows[0]?.faceRegistered && rows[0]?.photoUrl ? (
+                  <img className="kerp-face-self__img" src={rows[0].photoUrl} alt="Your registered face" />
+                ) : (
+                  <span className="kerp-face-self__img kerp-face-self__img--empty">
+                    <CameraIcon size={22} />
+                  </span>
+                )}
+                <div className="kerp-att-self__head">
+                  <h2 className="panel__title">{rows[0]?.name || admin?.name}</h2>
+                  <p className="kerp-att-self__sub">
+                    {rows[0]?.faceRegistered
+                      ? 'Your face is registered. Capture again to replace it.'
+                      : 'No face registered yet.'}
+                  </p>
+                  {rows[0]?.faceRegistered && rows[0]?.faceRegisteredAt && (
+                    <p className="kerp-att-self__sub">
+                      Registered {new Date(rows[0].faceRegisteredAt).toLocaleDateString('en-GB', {
+                        day: '2-digit', month: 'short', year: 'numeric',
+                      })}
+                    </p>
+                  )}
+                </div>
               </div>
               <button
                 type="button"

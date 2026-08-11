@@ -13273,3 +13273,608 @@ a.btn {
   .kerp-picker__row { padding: 11px 2px; }
   .kerp-picker__list { max-height: min(58vh, 58dvh); }
 }
+
+
+/* ==========================================================================
+   MONTHLY ATTENDANCE MATRIX
+   ==========================================================================
+   Workers down the side, every calendar day across. The identity columns are
+   sticky and the day grid scrolls under them; past a few pixels of scroll the
+   Mobile and Role columns collapse to nothing so the calendar gets the width.
+   -------------------------------------------------------------------------- */
+
+/* The bar holds nothing but the controls now that the page heading is gone. */
+.kerp-mon__bar {
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+/*
+ * ONE ROW: month, search, site, export.
+ *
+ * THE TRAP HERE, and it shipped once: `.btn` and `.input` are BOTH declared
+ * `width: 100%` in this stylesheet — a sensible default for the stacked forms
+ * they were written for. Inside a flex row that 100% becomes the flex BASIS, so
+ * the site select and the Export button each demanded the row's full width. On
+ * its own that is harmless, because a flex item shrinks by default; it only
+ * became a bug when `flex-shrink: 0` was added to "keep them their size", which
+ * froze them at 100% each. The row then measured several viewports wide and the
+ * PAGE scrolled sideways — which looked like the calendar overflowing, and was
+ * not: the calendar was scrolling correctly inside its own container the whole
+ * time.
+ *
+ * So every child resets `width` explicitly rather than relying on shrink, and
+ * the row wraps rather than overflowing. `.kerp-actions` elsewhere gets away
+ * with no reset only because it never disables shrinking.
+ */
+.kerp-mon__controls {
+  display: flex;
+  align-items: center;
+  /* Wrapping is the backstop: whatever the widths, this row can never be the
+     thing that makes the document scroll sideways. */
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+.kerp-mon__controls > * {
+  width: auto;
+}
+/* A shared, smaller control height. The stylesheet's 50px is sized for form
+   fields; a toolbar of four controls at that height dominates the page above
+   the data it is filtering. */
+.kerp-mon__controls .input,
+.kerp-mon__controls > .btn {
+  height: 40px;
+  font-size: 14px;
+}
+.kerp-mon__controls > .btn {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 16px;
+  gap: 7px;
+}
+
+.kerp-mon__month {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 2px;
+  height: 40px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.kerp-mon__month-label {
+  min-width: 116px;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.kerp-mon__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* The one element that gives: it takes the slack so the row stays a row. */
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-faint);
+}
+.kerp-mon__search .input {
+  border: 0;
+  background: none;
+  padding: 0;
+  /* No floor: a min-width here would make the field itself the thing that
+     breaks the row on a narrow window. */
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+.kerp-mon__search .input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.kerp-mon__site {
+  flex: 0 1 180px;
+  width: auto;
+  min-width: 140px;
+}
+
+/* ---- Stat cards -------------------------------------------------------- */
+/* auto-fit rather than a fixed track count: how many cards there are is a
+   product decision that has already changed once, and a hardcoded 4 or 5
+   leaves a hole the next time it does. */
+.kerp-mon__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.kerp-mon__stat {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--kerp-mon-accent, var(--border-strong));
+  border-radius: 12px;
+}
+.kerp-mon__stat-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--kerp-mon-tint, rgba(15, 23, 42, 0.06));
+  color: var(--kerp-mon-accent, var(--text-muted));
+  margin-bottom: 2px;
+}
+.kerp-mon__stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.kerp-mon__stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+/* One accent per card, consumed by both the left edge and the icon tint. */
+.kerp-mon__stat--slate {
+  --kerp-mon-accent: #64748b;
+  --kerp-mon-tint: rgba(100, 116, 139, 0.12);
+}
+.kerp-mon__stat--present {
+  --kerp-mon-accent: #10b981;
+  --kerp-mon-tint: rgba(16, 185, 129, 0.12);
+}
+.kerp-mon__stat--incomplete {
+  --kerp-mon-accent: #f59e0b;
+  --kerp-mon-tint: rgba(245, 158, 11, 0.14);
+}
+.kerp-mon__stat--absent {
+  --kerp-mon-accent: #f43f5e;
+  --kerp-mon-tint: rgba(244, 63, 94, 0.12);
+}
+.kerp-mon__stat--rate {
+  --kerp-mon-accent: #0ea5e9;
+  --kerp-mon-tint: rgba(14, 165, 233, 0.12);
+}
+
+/* ---- Panel head + legend ----------------------------------------------- */
+.kerp-mon__panel {
+  padding: 0;
+  overflow: hidden;
+}
+.kerp-mon__panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.kerp-mon__panel-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+.kerp-mon__legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.kerp-mon__legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- The scrolling grid ------------------------------------------------ */
+.kerp-mon__scroll {
+  overflow-x: auto;
+  /* The ONLY thing on this page that scrolls sideways. `max-width` keeps it
+     bounded by the panel rather than sized by the max-content table inside it. */
+  max-width: 100%;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
+}
+.kerp-mon__table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+  font-size: 13px;
+}
+.kerp-mon__table th,
+.kerp-mon__table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  white-space: nowrap;
+}
+.kerp-mon__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  text-align: left;
+  background: var(--surface-2);
+}
+
+/* The frozen identity block. The `left` offsets are CUMULATIVE, so each one
+   must equal the sum of the widths declared before it — change a width and
+   change the offset with it, or the columns overlap mid-scroll. */
+.kerp-mon__c-name,
+.kerp-mon__c-id,
+.kerp-mon__c-role {
+  position: sticky;
+  z-index: 1;
+}
+.kerp-mon__table thead .kerp-mon__c-name,
+.kerp-mon__table thead .kerp-mon__c-id,
+.kerp-mon__table thead .kerp-mon__c-role {
+  z-index: 3;
+}
+.kerp-mon__c-name {
+  left: 0;
+  min-width: 190px;
+}
+.kerp-mon__c-id {
+  left: 190px;
+  min-width: 116px;
+  color: var(--text-muted);
+}
+.kerp-mon__c-role {
+  left: 306px;
+  min-width: 132px;
+  border-right: 1px solid var(--border);
+}
+
+/* SCROLLED: the two secondary identity columns collapse away.
+   `max-width: 0` with hidden overflow rather than `display: none`, because
+   removing a cell from a table row reflows every column after it and the
+   sticky header would part company with the body mid-scroll. */
+.kerp-mon__c-id,
+.kerp-mon__c-role {
+  transition: max-width 160ms ease, opacity 120ms ease, padding 160ms ease;
+}
+.kerp-mon__scroll.is-scrolled .kerp-mon__c-id,
+.kerp-mon__scroll.is-scrolled .kerp-mon__c-role {
+  min-width: 0;
+  max-width: 0;
+  width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  overflow: hidden;
+  border-right: 0;
+  opacity: 0;
+}
+.kerp-mon__scroll.is-scrolled .kerp-mon__c-name {
+  border-right: 1px solid var(--border);
+}
+
+.kerp-mon__who {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.kerp-mon__avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.kerp-mon__avatar--txt {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.kerp-mon__nm {
+  font-weight: 600;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kerp-mon__rolepill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* ---- Day columns ------------------------------------------------------- */
+.kerp-mon__c-day {
+  width: 40px;
+  min-width: 40px;
+  text-align: center;
+  padding-left: 3px;
+  padding-right: 3px;
+}
+.kerp-mon__table thead .kerp-mon__c-day {
+  text-align: center;
+}
+.kerp-mon__dnum {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.kerp-mon__dow {
+  display: block;
+  font-size: 10px;
+  color: var(--text-faint);
+}
+.kerp-mon__c-day.is-weekend {
+  background: var(--surface-2);
+}
+.kerp-mon__table thead .kerp-mon__c-day.is-today {
+  background: var(--primary);
+  border-radius: 8px 8px 0 0;
+}
+.kerp-mon__table thead .kerp-mon__c-day.is-today .kerp-mon__dnum,
+.kerp-mon__table thead .kerp-mon__c-day.is-today .kerp-mon__dow {
+  color: #fff;
+}
+.kerp-mon__table tbody .kerp-mon__c-day.is-today {
+  background: rgba(99, 102, 241, 0.07);
+}
+
+/* ---- Status chip ------------------------------------------------------- */
+.kerp-mon__chip {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.kerp-mon__chip--present {
+  background: rgba(16, 185, 129, 0.13);
+  border-color: rgba(16, 185, 129, 0.32);
+  color: #047857;
+}
+.kerp-mon__chip--incomplete {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.36);
+  color: #b45309;
+}
+.kerp-mon__chip--absent {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.32);
+  color: #be123c;
+}
+/* A day that has not happened yet: a placeholder, not a state. */
+.kerp-mon__chip--future {
+  background: none;
+  border-color: transparent;
+  color: var(--text-faint);
+  cursor: default;
+}
+
+/* ---- Row totals -------------------------------------------------------- */
+.kerp-mon__c-sum {
+  text-align: center;
+  font-weight: 700;
+  min-width: 62px;
+  border-left: 1px solid var(--border);
+}
+.kerp-mon__c-sum--present {
+  color: #047857;
+}
+.kerp-mon__c-sum--incomplete {
+  color: #b45309;
+}
+.kerp-mon__c-sum--absent {
+  color: #be123c;
+}
+.kerp-mon__table thead .kerp-mon__c-sum {
+  color: var(--text-faint);
+}
+
+/* ---- Readout + pager --------------------------------------------------- */
+.kerp-mon__readout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 18px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.kerp-mon__readout .icon-btn {
+  margin-left: auto;
+}
+.kerp-mon__pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ---- Mobile ------------------------------------------------------------ */
+@media (max-width: 900px) {
+  /* Four controls cannot share 360px, so here the row DOES wrap: month and
+     export pair up, then search and site take a line each. */
+  .kerp-mon__controls {
+    flex-wrap: wrap;
+  }
+  .kerp-mon__month {
+    flex: 1 1 auto;
+  }
+  .kerp-mon__month-label {
+    min-width: 0;
+    flex: 1;
+  }
+  /* Four controls cannot share 360px, so search and site each take a line. */
+  .kerp-mon__search {
+    flex: 1 1 100%;
+    order: 3;
+  }
+  .kerp-mon__site {
+    flex: 1 1 100%;
+    max-width: none;
+    order: 4;
+  }
+
+  .kerp-mon__stats {
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+    gap: 8px;
+  }
+  .kerp-mon__stat {
+    padding: 10px 12px;
+  }
+  .kerp-mon__stat-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+  .kerp-mon__stat-value {
+    font-size: 20px;
+  }
+  .kerp-mon__stat-label {
+    font-size: 10px;
+  }
+
+  .kerp-mon__panel-head {
+    padding: 12px 12px 10px;
+  }
+  .kerp-mon__legend {
+    font-size: 12px;
+    gap: 10px;
+  }
+
+  /* The frozen block shrinks hard — a 190px name column on a 360px screen
+     leaves barely four days visible, which defeats the point of a calendar.
+     The `left` offsets move with the widths, as above. */
+  .kerp-mon__c-name {
+    min-width: 132px;
+  }
+  .kerp-mon__nm {
+    max-width: 88px;
+    font-size: 12.5px;
+  }
+  .kerp-mon__avatar {
+    width: 22px;
+    height: 22px;
+  }
+  .kerp-mon__c-id {
+    left: 132px;
+  }
+  .kerp-mon__c-role {
+    left: 248px;
+  }
+  .kerp-mon__c-day {
+    width: 34px;
+    min-width: 34px;
+  }
+  .kerp-mon__chip {
+    min-width: 22px;
+    height: 21px;
+    padding: 0 4px;
+  }
+  .kerp-mon__table th,
+  .kerp-mon__table td {
+    padding: 6px 6px;
+  }
+  .kerp-mon__c-sum {
+    min-width: 50px;
+  }
+  .kerp-mon__readout {
+    margin: 10px 12px;
+  }
+}
+
+
+/* ---- Register Face: the enrolled picture -------------------------------- */
+/* Shown wherever a face is reported as registered. A status word says a face
+   is on file; only the picture says WHOSE, which is the thing somebody
+   actually needs to confirm before trusting a match. */
+.kerp-face-self {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.kerp-face-self__img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--border);
+  flex-shrink: 0;
+}
+.kerp-face-self__img--empty {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-faint);
+  border-style: dashed;
+}
+
+.kerp-face-cell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.kerp-face-cell__img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.kerp-face-cell__img--empty {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-faint);
+  border-style: dashed;
+}
+
+@media (max-width: 720px) {
+  .kerp-face-self__img {
+    width: 56px;
+    height: 56px;
+  }
+}

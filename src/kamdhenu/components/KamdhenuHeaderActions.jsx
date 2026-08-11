@@ -7,9 +7,15 @@ import { SearchIcon, FilterIcon, CloseIcon, TrashIcon } from '../../components/i
  *
  * Rendered into the layout's `#kerp-header-actions` slot with a portal so a
  * list page can publish icons into the shared header without the layout
- * needing to know the page exists. Mobile only: on desktop the pages keep
- * their inline search box and the top-right action row, so this renders
- * nothing.
+ * needing to know the page exists.
+ *
+ * **THE CALLER MUST GATE THIS ON MOBILE** — `KamdhenuListPage` does, with
+ * `{isMobile && <KamdhenuHeaderActions …/>}`. This component does NOT check
+ * the breakpoint itself, and `.kerp-hdr-btn` is only styled inside the
+ * max-width:900px block, so a page that renders it unguarded puts UNSTYLED
+ * default buttons in the desktop header. That is not hypothetical: it shipped
+ * exactly once, from a page that trusted an earlier version of this comment
+ * claiming the component rendered nothing on desktop.
  *
  * Every prop is optional — a page with no filters simply omits `onOpenFilters`
  * and gets only the icons it asked for.
