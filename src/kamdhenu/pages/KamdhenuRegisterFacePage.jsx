@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
+import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
@@ -146,13 +147,17 @@ export default function KamdhenuRegisterFacePage() {
       // can see WHO is on file rather than only that somebody is.
       render: (r) => (
         <span className="kerp-face-cell">
-          {r.faceRegistered && r.photoUrl ? (
-            <img className="kerp-face-cell__img" src={r.photoUrl} alt="" loading="lazy" />
-          ) : (
-            <span className="kerp-face-cell__img kerp-face-cell__img--empty">
-              <CameraIcon size={13} />
-            </span>
-          )}
+          <KamdhenuImageLink
+            url={r.faceRegistered ? r.photoUrl : null}
+            className="kerp-face-cell__img"
+            alt={`${r.name}'s registered face`}
+            title="Open the enrolled photo full size"
+            fallback={(
+              <span className="kerp-face-cell__img kerp-face-cell__img--empty">
+                <CameraIcon size={13} />
+              </span>
+            )}
+          />
           <span className="task-table__name">{r.name}</span>
         </span>
       ),
@@ -211,13 +216,16 @@ export default function KamdhenuRegisterFacePage() {
                     confirms the right face is on file — a status word alone
                     cannot tell you it enrolled the person standing next to
                     them. The descriptor itself never leaves the server. */}
-                {rows[0]?.faceRegistered && rows[0]?.photoUrl ? (
-                  <img className="kerp-face-self__img" src={rows[0].photoUrl} alt="Your registered face" />
-                ) : (
-                  <span className="kerp-face-self__img kerp-face-self__img--empty">
-                    <CameraIcon size={22} />
-                  </span>
-                )}
+                <KamdhenuImageLink
+                  url={rows[0]?.faceRegistered ? rows[0]?.photoUrl : null}
+                  className="kerp-face-self__img"
+                  alt="Your registered face"
+                  fallback={(
+                    <span className="kerp-face-self__img kerp-face-self__img--empty">
+                      <CameraIcon size={22} />
+                    </span>
+                  )}
+                />
                 <div className="kerp-att-self__head">
                   <h2 className="panel__title">{rows[0]?.name || admin?.name}</h2>
                   <p className="kerp-att-self__sub">

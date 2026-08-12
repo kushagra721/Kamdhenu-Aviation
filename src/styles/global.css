@@ -13024,21 +13024,9 @@ a.btn {
 .kerp-att--incomplete { background: rgba(245, 158, 11, 0.16); color: #b45309; }
 .kerp-att--absent { background: rgba(225, 29, 72, 0.12); color: #be123c; }
 
-.kerp-att__thumb {
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-  background: none;
-  cursor: pointer;
-  line-height: 0;
-}
-.kerp-att__thumb img {
-  width: 38px;
-  height: 38px;
-  object-fit: cover;
-  display: block;
-}
+/* `.kerp-att__thumb` (the old <button> that opened an in-page modal) is gone —
+   the picture is a link now, and its frame moved onto `.kerp-att__thumb-img`
+   at the end of this file. */
 .kerp-att__nopic {
   font-size: 12px;
   color: var(--text-faint);
@@ -13091,7 +13079,7 @@ a.btn {
      picker squeezed between two buttons. */
   .kerp-att__date { max-width: none; }
   .kerp-att__summary { gap: 10px; font-size: 12.5px; }
-  .kerp-att__thumb img { width: 44px; height: 44px; }
+  .kerp-att__thumb-img { width: 44px; height: 44px; }
 }
 
 /* Member row avatar — the profile picture, distinct from the face descriptor
@@ -13391,13 +13379,13 @@ a.btn {
 /* auto-fit rather than a fixed track count: how many cards there are is a
    product decision that has already changed once, and a hardcoded 4 or 5
    leaves a hole the next time it does. */
-.kerp-mon__stats {
+.kerp-attstats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
   gap: 12px;
   margin-bottom: 16px;
 }
-.kerp-mon__stat {
+.kerp-attstat {
   position: relative;
   display: grid;
   gap: 4px;
@@ -13407,7 +13395,7 @@ a.btn {
   border-left: 3px solid var(--kerp-mon-accent, var(--border-strong));
   border-radius: 12px;
 }
-.kerp-mon__stat-icon {
+.kerp-attstat-icon {
   display: grid;
   place-items: center;
   width: 30px;
@@ -13417,13 +13405,13 @@ a.btn {
   color: var(--kerp-mon-accent, var(--text-muted));
   margin-bottom: 2px;
 }
-.kerp-mon__stat-value {
+.kerp-attstat-value {
   font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
-.kerp-mon__stat-label {
+.kerp-attstat-label {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -13431,23 +13419,23 @@ a.btn {
   color: var(--text-faint);
 }
 /* One accent per card, consumed by both the left edge and the icon tint. */
-.kerp-mon__stat--slate {
+.kerp-attstat--slate {
   --kerp-mon-accent: #64748b;
   --kerp-mon-tint: rgba(100, 116, 139, 0.12);
 }
-.kerp-mon__stat--present {
+.kerp-attstat--present {
   --kerp-mon-accent: #10b981;
   --kerp-mon-tint: rgba(16, 185, 129, 0.12);
 }
-.kerp-mon__stat--incomplete {
+.kerp-attstat--incomplete {
   --kerp-mon-accent: #f59e0b;
   --kerp-mon-tint: rgba(245, 158, 11, 0.14);
 }
-.kerp-mon__stat--absent {
+.kerp-attstat--absent {
   --kerp-mon-accent: #f43f5e;
   --kerp-mon-tint: rgba(244, 63, 94, 0.12);
 }
-.kerp-mon__stat--rate {
+.kerp-attstat--rate {
   --kerp-mon-accent: #0ea5e9;
   --kerp-mon-tint: rgba(14, 165, 233, 0.12);
 }
@@ -13756,22 +13744,22 @@ a.btn {
     order: 4;
   }
 
-  .kerp-mon__stats {
+  .kerp-attstats {
     grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
     gap: 8px;
   }
-  .kerp-mon__stat {
+  .kerp-attstat {
     padding: 10px 12px;
   }
-  .kerp-mon__stat-icon {
+  .kerp-attstat-icon {
     width: 24px;
     height: 24px;
     border-radius: 7px;
   }
-  .kerp-mon__stat-value {
+  .kerp-attstat-value {
     font-size: 20px;
   }
-  .kerp-mon__stat-label {
+  .kerp-attstat-label {
     font-size: 10px;
   }
 
@@ -14193,4 +14181,82 @@ a.btn {
   .kerp-punch__shot { max-height: 42vh; }
   .kerp-stamp__map { width: 60px; height: 60px; }
   .kerp-stamp__place { font-size: 12.5px; }
+}
+
+/* ---- Monthly attendance: the export dropdown ---------------------------- */
+/* Two exports behind one control. A second top-level button would give the
+   124-column timesheet the same weight as the everyday one. */
+.kerp-mon__export {
+  position: relative;
+}
+.kerp-mon__export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 250px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.kerp-mon__export-menu button {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  align-items: flex-start;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  /* `.btn` is width:100% and heavily styled; these are menu rows, so they take
+     none of it — the class is deliberately absent from the markup. */
+  font: inherit;
+}
+.kerp-mon__export-menu button:hover {
+  background: var(--surface-2);
+}
+.kerp-mon__export-menu button span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.kerp-mon__export-menu button small {
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+/* ---- Openable pictures --------------------------------------------------- */
+/*
+  `display: contents` is the whole point of this rule. These thumbnails sit
+  inside flex rows (.kerp-face-cell, .kerp-mon__who) and carry their own sizing;
+  a wrapper with a box of its own would become the flex item instead of the
+  image and every one of those rules would silently stop applying. Contributing
+  no box means the image stays exactly the element the existing CSS targets, so
+  nothing needed restyling when these became links.
+*/
+.kerp-imglink {
+  display: contents;
+}
+/* The affordance. Applied to the image rather than the anchor because the
+   anchor has no box to hang a cursor on. */
+.kerp-imglink > img {
+  cursor: zoom-in;
+}
+
+/* The Daily attendance In/Out pictures. Previously a <button> wrapper supplied
+   this frame; the image now carries it directly. */
+.kerp-att__thumb-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: block;
 }

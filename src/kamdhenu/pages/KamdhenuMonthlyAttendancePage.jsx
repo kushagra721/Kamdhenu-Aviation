@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { kamdhenuApi } from '../../api/client.js';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
-import { exportCsv } from '../components/kamdhenuExport.js';
+import { exportCsv, exportSheet } from '../components/kamdhenuExport.js';
+import KamdhenuAttendanceStats from '../components/KamdhenuAttendanceStats.jsx';
+import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronDownIcon,
   SearchIcon,
   DownloadIcon,
   CheckIcon,
@@ -18,6 +21,12 @@ import {
 } from '../../components/icons.jsx';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "09:02" for the detailed export. 24-hour and zero-padded so a column of
+ *  times sorts and reads as a column rather than a ragged list — the same form
+ *  the Daily page's In/Out columns use. */
+const time = (value) =>
+  value ? new Date(value).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 
 /**
  * The three statuses this ERP actually produces, from `statusFor` on the
@@ -74,6 +83,8 @@ export default function KamdhenuMonthlyAttendancePage() {
   const [error, setError] = useState('');
   const [cell, setCell] = useState(null); // the tapped cell's readout
   const [busyExport, setBusyExport] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportRef = useRef(null);
 
   /* Collapses Mobile and Role once the grid is scrolled off its start. They
      are identity, useful while you are reading names and pure width once you
@@ -115,6 +126,18 @@ export default function KamdhenuMonthlyAttendancePage() {
 
   useEffect(() => { load(); }, [load]);
 
+  /* Click-outside closes the export menu — the same pattern the rest of this
+     app uses for its dropdowns. Bound only while open, so there is no listener
+     on the document for the 99% of the time the menu is shut. */
+  useEffect(() => {
+    if (!exportOpen) return undefined;
+    const onDown = (e) => {
+      if (exportRef.current && !exportRef.current.contains(e.target)) setExportOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [exportOpen]);
+
   const stepMonth = (delta) => {
     setPage(1);
     setCell(null);
@@ -132,17 +155,6 @@ export default function KamdhenuMonthlyAttendancePage() {
   const days = data?.days || [];
   const members = data?.members || [];
   const summary = data?.summary;
-
-  const cards = useMemo(() => {
-    if (!summary) return [];
-    return [
-      { key: 'total', label: 'Total employees', value: summary.totalEmployees, cls: 'slate', Icon: GroupsIcon },
-      { key: 'present', label: 'Present', value: summary.present, cls: 'present', Icon: CheckIcon },
-      { key: 'incomplete', label: 'Incomplete', value: summary.incomplete, cls: 'incomplete', Icon: ClockIcon },
-      { key: 'absent', label: 'Absent', value: summary.absent, cls: 'absent', Icon: XIcon },
-      { key: 'rate', label: 'Attendance rate', value: `${summary.attendanceRate}%`, cls: 'rate', Icon: ActivityIcon },
-    ];
-  }, [summary]);
 
   /* Exports what is on screen — this page's members, one column per day —
      rather than re-querying, since the matrix IS the report. */
@@ -169,6 +181,89 @@ export default function KamdhenuMonthlyAttendancePage() {
       await exportCsv(`attendance-${year}-${String(month).padStart(2, '0')}`, columns, members);
     } finally {
       setBusyExport(false);
+      setExportOpen(false);
+    }
+  };
+
+  /**
+   * DETAILED EXPORT — one four-column block per day: Status / In / out / Hrs.
+   *
+   * A separate action rather than a replacement, because it answers a different
+   * question. The plain export is the month at a glance, one letter per day, and
+   * fits on a screen. This is the timesheet behind it, and at 31 days it is 124
+   * day columns wide — useful in Excel, unreadable anywhere else.
+   *
+   * IT RE-QUERIES with `detail=1` and `all=1` rather than exporting what is on
+   * screen: the grid holds one page of workers and no timestamps at all, so the
+   * data for this simply is not here. `all=1` is what makes the file the whole
+   * month for everyone in scope instead of the twenty rows being looked at.
+   */
+  const onDetailedExport = async () => {
+    setBusyExport(true);
+    try {
+      const res = await kamdhenuApi.attendance.monthlyMatrix({
+        month, year, q: debounced || undefined, siteId: siteId || undefined, detail: 1, all: 1,
+      });
+      const allDays = res.days || [];
+      const allMembers = res.members || [];
+      if (!allMembers.length) return;
+
+      const LEAD = ['Employee', 'Mobile', 'Role', 'Site'];
+      const PER_DAY = ['Status', 'In', 'out', 'Hrs'];
+
+      /*
+       * TWO HEADER ROWS. The first carries the identity labels and one day
+       * number per block; the second carries the four sub-labels under each.
+       * The day number is written once and MERGED across its four columns —
+       * repeating it four times would read as four separate days.
+       */
+      const head1 = [...LEAD, ...allDays.flatMap((d) => [String(d.day).padStart(2, '0'), '', '', '']),
+        'Present', 'Incomplete', 'Absent'];
+      const head2 = [...LEAD.map(() => ''), ...allDays.flatMap(() => PER_DAY), '', '', ''];
+
+      const body = allMembers.map((m) => {
+        const cells = allDays.flatMap((_, i) => {
+          const punch = m.punches?.[i] || null;
+          return [
+            // The same letter the grid shows, from the same status.
+            STATUS[m.cells[i]]?.code || '',
+            punch ? time(punch.inAt) : '',
+            punch ? time(punch.outAt) : '',
+            punch?.workHours || '',
+          ];
+        });
+        return [m.name, m.mobile || '', m.role || '', m.siteName || '', ...cells,
+          m.present, m.incomplete, m.absent];
+      });
+
+      // Each day's number spans its four columns on the first row; the identity
+      // and total columns span the two header rows instead.
+      const merges = [
+        ...LEAD.map((_, c) => ({ s: { r: 0, c }, e: { r: 1, c } })),
+        ...allDays.map((_, i) => {
+          const c = LEAD.length + i * PER_DAY.length;
+          return { s: { r: 0, c }, e: { r: 0, c: c + PER_DAY.length - 1 } };
+        }),
+        ...[0, 1, 2].map((i) => {
+          const c = LEAD.length + allDays.length * PER_DAY.length + i;
+          return { s: { r: 0, c }, e: { r: 1, c } };
+        }),
+      ];
+
+      await exportSheet(
+        `attendance-detailed-${year}-${String(month).padStart(2, '0')}`,
+        [head1, head2, ...body],
+        {
+          merges,
+          colWidths: [22, 14, 14, 16, ...allDays.flatMap(() => [8, 7, 7, 8]), 11, 12, 9],
+          sheetName: `${MONTHS[month - 1]} ${year}`,
+        }
+      );
+    } catch (err) {
+      setError(err.message || 'Could not build the detailed export');
+    } finally {
+      setBusyExport(false);
+      setExportOpen(false);
     }
   };
 
@@ -217,28 +312,40 @@ export default function KamdhenuMonthlyAttendancePage() {
             </select>
           )}
 
-          <button
-            type="button"
-            className="btn"
-            onClick={onExport}
-            disabled={busyExport || !members.length}
-          >
-            {busyExport ? <span className="spinner" /> : <><DownloadIcon size={15} /> Export</>}
-          </button>
+          {/* Two exports behind one control. A second top-level button would
+              give equal weight to the 124-column timesheet, which is the
+              occasional one — the dropdown keeps the everyday export a single
+              click and the detailed one a deliberate choice. */}
+          <div className="kerp-mon__export" ref={exportRef}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setExportOpen((v) => !v)}
+              disabled={busyExport || !members.length}
+              aria-haspopup="menu"
+              aria-expanded={exportOpen}
+            >
+              {busyExport ? <span className="spinner" /> : <><DownloadIcon size={15} /> Export <ChevronDownIcon size={14} /></>}
+            </button>
+            {exportOpen && !busyExport && (
+              <div className="kerp-mon__export-menu" role="menu">
+                <button type="button" role="menuitem" onClick={onExport}>
+                  <span>Export</span>
+                  <small>One letter per day</small>
+                </button>
+                <button type="button" role="menuitem" onClick={onDetailedExport}>
+                  <span>Detailed export</span>
+                  <small>Status, in, out and hours per day</small>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {error && <div className="alert alert--error">{error}</div>}
 
-      <div className="kerp-mon__stats">
-        {cards.map(({ key, label, value, cls, Icon }) => (
-          <div key={key} className={`kerp-mon__stat kerp-mon__stat--${cls}`}>
-            <span className="kerp-mon__stat-icon"><Icon size={16} /></span>
-            <span className="kerp-mon__stat-value">{value}</span>
-            <span className="kerp-mon__stat-label">{label}</span>
-          </div>
-        ))}
-      </div>
+      <KamdhenuAttendanceStats summary={summary} />
 
       <section className="panel kerp-mon__panel">
         <div className="kerp-mon__panel-head">
@@ -289,9 +396,12 @@ export default function KamdhenuMonthlyAttendancePage() {
                   <tr key={m.userId}>
                     <td className="kerp-mon__c-name">
                       <span className="kerp-mon__who">
-                        {m.photoUrl
-                          ? <img className="kerp-mon__avatar" src={m.photoUrl} alt="" loading="lazy" />
-                          : <span className="kerp-mon__avatar kerp-mon__avatar--txt">{initials(m.name)}</span>}
+                        <KamdhenuImageLink
+                          url={m.photoUrl}
+                          className="kerp-mon__avatar"
+                          alt={`${m.name}'s photo`}
+                          fallback={<span className="kerp-mon__avatar kerp-mon__avatar--txt">{initials(m.name)}</span>}
+                        />
                         <span className="kerp-mon__nm">{m.name}</span>
                       </span>
                     </td>

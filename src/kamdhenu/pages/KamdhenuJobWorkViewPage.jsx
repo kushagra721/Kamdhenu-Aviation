@@ -5,20 +5,19 @@ import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, TrashIcon } from '../../components/icons.jsx';
 import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
+import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
 import KamdhenuMiniList from '../components/KamdhenuMiniList.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import KamdhenuPageActions from '../components/KamdhenuPageActions.jsx';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png'];
 
-const thumb = (url, alt) =>
-  url ? (
-    <a href={url} target="_blank" rel="noreferrer" title="Open full size">
-      <img src={url} alt={alt} className="kerp-jw-thumb" />
-    </a>
-  ) : (
-    '—'
-  );
+/* Was a hand-rolled anchor doing the same job as `KamdhenuImageLink`, minus
+   `noopener` and minus the stopPropagation every other picture in a clickable
+   row needs. Folded in rather than left as a near-copy. */
+const thumb = (url, alt) => (
+  <KamdhenuImageLink url={url} className="kerp-jw-thumb" alt={alt} fallback="—" />
+);
 
 /** Job Work details — header info plus one row PER EQUIPMENT UNIT (serial,
  *  before/after pictures, status, done date and that serial's last done date).

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
+import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
 import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
@@ -258,12 +259,14 @@ export default function KamdhenuMembersPage() {
     {
       key: 'photoUrl',
       label: 'Profile Pic',
-      render: (r) =>
-        r.photoUrl ? (
-          <img className="kerp-member__avatar" src={r.photoUrl} alt={`${r.name}'s profile`} loading="lazy" />
-        ) : (
-          <span className="kerp-att__nopic">No image</span>
-        ),
+      render: (r) => (
+        <KamdhenuImageLink
+          url={r.photoUrl}
+          className="kerp-member__avatar"
+          alt={`${r.name}'s profile`}
+          fallback={<span className="kerp-att__nopic">No image</span>}
+        />
+      ),
     },
     {
       key: 'faceRegistered',

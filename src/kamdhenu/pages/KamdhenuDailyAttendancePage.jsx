@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
-import Modal from '../../components/Modal.jsx';
+import KamdhenuAttendanceStats from '../components/KamdhenuAttendanceStats.jsx';
+import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
 import { ChevronRightIcon } from '../../components/icons.jsx';
 
 const time = (iso) =>
@@ -38,7 +39,6 @@ export default function KamdhenuDailyAttendancePage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [preview, setPreview] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -60,16 +60,23 @@ export default function KamdhenuDailyAttendancePage() {
     load();
   }, [load]);
 
-  /** A thumbnail that opens full size, or a plain "No image" — a missing
-   *  picture must not break the row. */
-  const pic = (url, who, which) =>
-    url ? (
-      <button type="button" className="kerp-att__thumb" onClick={() => setPreview({ url, who, which })}>
-        <img src={url} alt={`${which} photo for ${who}`} loading="lazy" />
-      </button>
-    ) : (
-      <span className="kerp-att__nopic">No image</span>
-    );
+  /**
+   * A thumbnail that opens full size IN A NEW TAB, or a plain "No image" — a
+   * missing picture must not break the row.
+   *
+   * It used to open an in-page modal. A new tab is what every other picture in
+   * this ERP does (Materials, Equipment, Job Work, Mark As Done all go through
+   * the same component), and it also gives the viewer the browser's own zoom,
+   * rotate and save — which a modal would have had to reimplement badly.
+   */
+  const pic = (url, who, which) => (
+    <KamdhenuImageLink
+      url={url}
+      className="kerp-att__thumb-img"
+      alt={`${which} photo for ${who}`}
+      fallback={<span className="kerp-att__nopic">No image</span>}
+    />
+  );
 
   const columns = [
     { key: 'name', label: 'Member', render: (r) => <span className="task-table__name">{r.name}</span> },
@@ -94,33 +101,31 @@ export default function KamdhenuDailyAttendancePage() {
       count={total}
       countLabel="Members"
       pagination={{ page, totalPages, onPageChange: setPage }}
-      beforeFilters={
-        <>
-          {/* Prev / date / next, with the picker itself as the middle control
-              so a distant date needs no repeated tapping. */}
-          <div className="kerp-att__datebar">
-            <button type="button" className="icon-btn kerp-pager__btn kerp-pager__btn--prev" onClick={() => setDate(shift(date, -1))} aria-label="Previous day">
-              <ChevronRightIcon size={16} />
-            </button>
-            <label className="kerp-att__date">
-              <span className="kerp-sr-only">Date</span>
-              <input className="input" type="date" value={date} max={iso(new Date())} onChange={(e) => { setDate(e.target.value); setPage(1); }} />
-              <span className="kerp-att__date-label">{pretty(date)}</span>
-            </label>
-            <button type="button" className="icon-btn kerp-pager__btn" disabled={date >= iso(new Date())} onClick={() => setDate(shift(date, 1))} aria-label="Next day">
-              <ChevronRightIcon size={16} />
-            </button>
-          </div>
-
-          {summary && (
-            <div className="kerp-att__summary">
-              <span><strong>{summary.present}</strong> Present</span>
-              <span><strong>{summary.incomplete}</strong> Incomplete</span>
-              <span><strong>{summary.absent}</strong> Absent</span>
-            </div>
-          )}
-        </>
+      /*
+       * The date sits in `headExtra`, which the shell renders in the SAME row as
+       * the search box — the two are one thought ("which people, on which day")
+       * and had no reason to be stacked. `headExtra` also keeps the row present
+       * on mobile, where the search moves into the header and the row would
+       * otherwise collapse and take the date picker with it.
+       */
+      headExtra={
+        <div className="kerp-att__datebar">
+          <button type="button" className="icon-btn kerp-pager__btn kerp-pager__btn--prev" onClick={() => setDate(shift(date, -1))} aria-label="Previous day">
+            <ChevronRightIcon size={16} />
+          </button>
+          <label className="kerp-att__date">
+            <span className="kerp-sr-only">Date</span>
+            <input className="input" type="date" value={date} max={iso(new Date())} onChange={(e) => { setDate(e.target.value); setPage(1); }} />
+            <span className="kerp-att__date-label">{pretty(date)}</span>
+          </label>
+          <button type="button" className="icon-btn kerp-pager__btn" disabled={date >= iso(new Date())} onClick={() => setDate(shift(date, 1))} aria-label="Next day">
+            <ChevronRightIcon size={16} />
+          </button>
+        </div>
       }
+      /* The same five cards the Monthly page leads with — `todayLabel` because
+         over one day a "rate" is just present-over-headcount said twice. */
+      beforeFilters={<KamdhenuAttendanceStats summary={summary} todayLabel />}
     >
       {error && <div className="alert alert--error">{error}</div>}
 
@@ -132,11 +137,6 @@ export default function KamdhenuDailyAttendancePage() {
         emptyText="No attendance records found for this day."
       />
 
-      {preview && (
-        <Modal title={`${preview.which} photo — ${preview.who}`} onClose={() => setPreview(null)}>
-          <img className="kerp-att__preview" src={preview.url} alt={`${preview.which} photo for ${preview.who}`} />
-        </Modal>
-      )}
     </KamdhenuListPage>
   );
 }

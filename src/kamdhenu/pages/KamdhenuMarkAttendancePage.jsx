@@ -5,6 +5,7 @@ import { useSelector } from 'react-redux';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
+import KamdhenuAttendanceStats from '../components/KamdhenuAttendanceStats.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import KamdhenuPunchResult from '../components/KamdhenuPunchResult.jsx';
@@ -13,6 +14,7 @@ import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { scanFace, liveScanFace, base64ToFile } from '../../native/faceScanner.js';
 import { nativePhoto, isCancel } from '../components/kamdhenuCapture.js';
 import { currentPosition, formatCoords } from '../../utils/geolocation.js';
+import { primeAudio, playPunchTone, playErrorTone } from '../../utils/feedback.js';
 import { isNativeApp } from '../../utils/native.js';
 import { CameraIcon, CheckIcon, PlusIcon } from '../../components/icons.jsx';
 
@@ -126,6 +128,8 @@ export default function KamdhenuMarkAttendancePage() {
   const [photo, setPhoto] = useState(null);
   const [result, setResult] = useState(null);
   const [picking, setPicking] = useState(false);
+  // The daily bundle already carries this — the page simply used to discard it.
+  const [summary, setSummary] = useState(null);
   // The one-tap face scan (Android only) — see `scanAndPunch`.
   const [scanning, setScanning] = useState(false);
   const [punch, setPunch] = useState(null);
@@ -149,6 +153,7 @@ export default function KamdhenuMarkAttendancePage() {
       } else {
         const res = await kamdhenuApi.attendance.daily({ q: search || undefined, page, pageSize: 20 });
         setRows(res.records || []);
+        setSummary(res.summary || null);
         setTotalPages(res.pagination?.totalPages || 1);
         setTotal(res.pagination?.total || 0);
       }
@@ -267,6 +272,15 @@ export default function KamdhenuMarkAttendancePage() {
     // against re-firing; this is the one for the button.
     if (scanningRef.current) return;
     scanningRef.current = true;
+    /*
+     * Unlock audio HERE, inside the tap.
+     *
+     * Autoplay policy only permits sound after a user gesture, and by the time
+     * the punch succeeds this has been through a full-screen camera activity
+     * and a network round trip — far too late to count as one. Priming at the
+     * tap is what makes the confirmation tone at the end actually audible.
+     */
+    primeAudio();
     // Held here so a failure path can still show the frame that was captured —
     // "no face registered" is far more useful next to the photo of whoever was
     // standing at the camera. Ownership passes to the dialog on success.
@@ -304,6 +318,16 @@ export default function KamdhenuMarkAttendancePage() {
         expect: expect || undefined,
       });
 
+      /*
+       * Sound first, dialog second — and NOT awaited.
+       *
+       * The worker is looking at the camera, not the screen, and is already
+       * lowering the phone by the time the result panel paints. The tone is
+       * what tells them it landed, so it should not wait on a render; rising
+       * for IN, falling for OUT, so a supervisor at a gate hears which.
+       */
+      playPunchTone(res.direction);
+
       // Which timestamp and which location belong to THIS punch depends on the
       // direction the server chose, so both are read through it.
       const inbound = res.direction === 'IN';
@@ -321,6 +345,13 @@ export default function KamdhenuMarkAttendancePage() {
     } catch (err) {
       // Backing out of the camera is a decision, not a failure.
       if (isCancel(err)) return;
+      /*
+       * A refusal gets its own tone, because adding one only to success makes
+       * silence ambiguous: at arm's length a worker who hears nothing cannot
+       * tell "not recognised" from "the sound is off", and that is exactly when
+       * they walk away believing they clocked in.
+       */
+      playErrorTone();
       const notRegistered = err.fields?.faceNotRegistered;
       /*
        * A refused match reports HOW FAR OFF it was.
@@ -546,6 +577,8 @@ export default function KamdhenuMarkAttendancePage() {
       count={total}
       countLabel="Members"
       pagination={{ page, totalPages, onPageChange: setPage }}
+      /* The same headline the Daily and Monthly screens lead with. */
+      beforeFilters={<KamdhenuAttendanceStats summary={summary} todayLabel />}
       /*
        * TWO DIFFERENT ACTIONS BEHIND ONE BUTTON, and the label says which.
        * In the app it scans a face and the server works out the rest, so it is

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
+import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
 import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
@@ -266,7 +267,7 @@ export default function KamdhenuMasterDetailPage({ kind }) {
         </div>
 
         {cfg.imageKey && record[cfg.imageKey] && (
-          <img className="kerp-detail-image" src={record[cfg.imageKey]} alt={title} />
+          <KamdhenuImageLink url={record[cfg.imageKey]} className="kerp-detail-image" alt={title} />
         )}
 
         {/* Two columns on desktop, two on mobile too — these are short

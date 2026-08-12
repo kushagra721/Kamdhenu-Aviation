@@ -192,3 +192,54 @@ export async function printTable(title, columns, rows) {
     .join('');
   await printSection(title, `<table><thead>${head}</thead><tbody>${body}</tbody></table>`);
 }
+
+/**
+ * ============================================================================
+ *  SHEET EXPORT — a real .xlsx, for reports a CSV cannot express
+ * ============================================================================
+ *
+ * `exportCsv` covers every flat list in this ERP and should stay the default.
+ * This exists for the ONE shape it cannot carry: a grid with a two-level header
+ * where a day spans four columns (Status / In / out / Hrs). CSV has no merged
+ * cells, so that header would arrive as two unrelated rows of text and the file
+ * would have to be re-assembled by hand in Excel — which is the work the export
+ * was meant to remove.
+ *
+ * `aoa` is an array of rows of plain values; `merges` is `[{s:{r,c}, e:{r,c}}]`
+ * in SheetJS's own notation, so a caller composes the sheet rather than
+ * describing it through another abstraction.
+ *
+ * SheetJS is loaded on demand — it is ~800 KB and the spreadsheet importer is
+ * the only other thing that wants it, so neither the web bundle nor any other
+ * screen pays for it.
+ */
+export async function exportSheet(filename, aoa, { merges = [], colWidths = [], sheetName = 'Sheet1' } = {}) {
+  const XLSX = await import('xlsx');
+  const sheet = XLSX.utils.aoa_to_sheet(aoa);
+  if (merges.length) sheet['!merges'] = merges;
+  if (colWidths.length) sheet['!cols'] = colWidths.map((w) => ({ wch: w }));
+
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, sheetName);
+
+  const name = `${safeFileName(filename)}.xlsx`;
+  // `array` rather than the library's own writeFile: the same bytes then feed
+  // both delivery paths, and the WebView one cannot use a download at all.
+  const buffer = XLSX.write(book, { bookType: 'xlsx', type: 'array' });
+
+  if (isNativeApp()) {
+    await saveAndShareNative(name, toBase64(buffer), filename, true);
+    return;
+  }
+
+  const url = URL.createObjectURL(
+    new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
