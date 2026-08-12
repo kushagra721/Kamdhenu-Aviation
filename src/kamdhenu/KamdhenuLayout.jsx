@@ -94,6 +94,21 @@ export default function KamdhenuLayout() {
   const admin = useSelector(selectKamdhenuAdmin);
   const role = useSelector(selectKamdhenuRole) || 'ADMIN';
 
+  /*
+   * WHAT THE CHIP SHOWS IS THE JOB, NOT THE PERMISSION TIER.
+   *
+   * `role` here is the guard tier — ADMIN | SUPERVISOR | MEMBER — and it is what
+   * `navForRole` and every route gate need. It is NOT what to print next to
+   * somebody's name: a painter's chip read "MEMBER", which is a word about our
+   * access model that says nothing about them and does not match the "Painter"
+   * shown for the same person everywhere else in the ERP.
+   *
+   * `workRole` is the free-text job on the staff record ("Painter", "Mason").
+   * It is null for the seeded admin account, which has no staff row, so the tier
+   * remains the fallback — for them "ADMIN" is genuinely the right word.
+   */
+  const roleLabel = admin?.workRole || role;
+
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1');
   const [dark, setDark] = useState(() => localStorage.getItem(THEME_KEY) === 'dark');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -306,8 +321,10 @@ export default function KamdhenuLayout() {
                 <span className="org-badge sm">{(admin?.name || admin?.email || '?')[0].toUpperCase()}</span>
                 <span className="kerp-topbar__me-text">
                   <strong>{admin?.name || admin?.email}</strong>
+                  {/* The pill's COLOUR still keys off the tier — that is a real
+                      distinction worth seeing — while its text names the job. */}
                   <span className={`role-pill ${role === 'ADMIN' ? 'role-pill--admin' : 'role-pill--member'}`}>
-                    {role}
+                    {roleLabel}
                   </span>
                 </span>
               </div>
@@ -343,7 +360,7 @@ export default function KamdhenuLayout() {
               <span className="org-badge sm">{(admin?.name || admin?.email || '?')[0].toUpperCase()}</span>
               <span className="kerp-userchip__name">{admin?.name || admin?.email}</span>
               <span className={`role-pill ${role === 'ADMIN' ? 'role-pill--admin' : 'role-pill--member'}`}>
-                {role}
+                {roleLabel}
               </span>
             </div>
 

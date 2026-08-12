@@ -16,6 +16,25 @@ import {
 
 const RESEND_SECONDS = 30;
 const OTP_LENGTH = 4;
+const MOBILE_LENGTH = 10;
+
+/**
+ * Digits only, ten of them — the form the account is actually keyed by.
+ *
+ * The country code is stripped BEFORE the cap, not after, so a pasted
+ * "+91 98765 43210" lands as `9876543210` rather than `9198765432`. Slicing
+ * first would silently produce a wrong number that looks perfectly valid, which
+ * is worse than rejecting it. The server normalises to the last 10 digits
+ * anyway (`utils/kamdhenuMobile.js`); this is so the user can SEE what will be
+ * submitted, not a second source of truth.
+ */
+const cleanMobile = (raw) => {
+  let digits = String(raw ?? '').replace(/\D/g, '');
+  if (digits.length > MOBILE_LENGTH && digits.startsWith('91')) digits = digits.slice(2);
+  // A trunk-prefixed "098765 43210".
+  if (digits.length > MOBILE_LENGTH && digits.startsWith('0')) digits = digits.replace(/^0+/, '');
+  return digits.slice(0, MOBILE_LENGTH);
+};
 
 /** The Kamdhenu Aviation K-wing mark (same original artwork as the landing
  *  page's `AviationLogo`, inlined as plain SVG so this page adds no MUI
@@ -303,16 +322,29 @@ export default function KamdhenuLogin() {
                   <input
                     id="mobile"
                     className="input"
-                    // `tel` brings up the phone keypad; the value is still
-                    // normalised server-side, so +91/spaces/dashes are fine.
+                    // `tel` brings up the phone keypad. `numeric` rather than
+                    // `tel` for inputMode so the keypad has no +, * or # keys —
+                    // none of them can survive `cleanMobile`, and offering a key
+                    // that does nothing reads as the field being broken.
                     type="tel"
-                    inputMode="tel"
+                    inputMode="numeric"
+                    maxLength={MOBILE_LENGTH}
                     placeholder="10-digit mobile number"
                     autoComplete="tel"
                     autoFocus
                     value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
+                    // Filtered on the way IN rather than checked on submit, so a
+                    // stray letter simply never appears — there is nothing to
+                    // read an error about and nothing to go back and delete.
+                    onChange={(e) => setMobile(cleanMobile(e.target.value))}
                   />
+                  {/* Only once they have started: a counter under an empty
+                      field is nagging, under a half-typed one it is help. */}
+                  {mobile.length > 0 && mobile.length < MOBILE_LENGTH && (
+                    <span className="field__hint">
+                      {MOBILE_LENGTH - mobile.length} more digit{MOBILE_LENGTH - mobile.length === 1 ? '' : 's'}
+                    </span>
+                  )}
                 </div>
               ) : (
               <>
@@ -350,7 +382,15 @@ export default function KamdhenuLogin() {
           )}
 
           {!onOtpStep && (
-            <button className="btn" type="submit" disabled={loading} style={{ marginTop: 6 }}>
+            <button
+              className="btn"
+              type="submit"
+              // A short number can only ever come back "no account found", so the
+              // button waits for all ten rather than spending a round trip to
+              // say what the field already knows.
+              disabled={loading || (mode === 'mobile' && mobile.length !== MOBILE_LENGTH)}
+              style={{ marginTop: 6 }}
+            >
               {loading ? <span className="spinner" /> : mode === 'password' ? 'Continue' : 'Send code'}
             </button>
           )}

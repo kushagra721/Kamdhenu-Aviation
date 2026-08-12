@@ -385,6 +385,10 @@ export const kamdhenuApi = {
     faces: (params, opts) => kamdhenuRequest(`/attendance/faces${qs(params)}`, opts),
     removeFace: (userId) => kamdhenuRequest(`/attendance/faces/${userId}`, { method: 'DELETE' }),
     mark: (payload) => kamdhenuMultipart('/attendance/mark', payload),
+    // The kiosk scan. Sends a face, a position and the photo — no userId and no
+    // direction: the server identifies the member and reads today's row to
+    // decide IN or OUT, so neither can be asserted by the device.
+    punch: (payload) => kamdhenuMultipart('/attendance/punch', payload),
     registerFace: (payload) => kamdhenuMultipart('/attendance/faces', payload),
   },
   stock: (params, opts) => kamdhenuRequest(`/stock${qs(params)}`, opts),

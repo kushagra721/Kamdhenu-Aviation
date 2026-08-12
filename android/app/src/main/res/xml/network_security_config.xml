@@ -18,7 +18,12 @@
     <domain-config cleartextTrafficPermitted="true">
         <!-- The Android emulator's alias for the host machine. -->
         <domain includeSubdomains="false">10.0.2.2</domain>
-        <!-- This dev machine on Wi-Fi, for running on a real device. -->
+        <!-- This dev machine on Wi-Fi, for running on a REAL DEVICE.
+             There is no wildcard for an IP range here — Android matches these
+             exactly — so a DHCP lease moving the PC to a new address silently
+             re-blocks the app. Keep this list in step with
+             VITE_NATIVE_API_URL in .env; both name the same host. -->
+        <domain includeSubdomains="false">192.168.1.8</domain>
         <domain includeSubdomains="false">192.168.1.5</domain>
         <!-- The WebView's own origin; Capacitor serves the bundle from here. -->
         <domain includeSubdomains="false">localhost</domain>

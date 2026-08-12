@@ -53,14 +53,20 @@
 
 
 
-    ]\
-
-
-
-       
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Attendance stamps each punch with where it happened. Capacitor's
+         BridgeWebChromeClient turns the WebView's navigator.geolocation call
+         into this runtime prompt, so no plugin is involved — but Android only
+         ever prompts for a permission the manifest declares, and without these
+         every punch would silently record no location at all.
+         COARSE is declared alongside FINE because the bridge asks for both and
+         Android 12+ lets the user grant only the approximate one; a site-level
+         fix is still worth recording. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!-- Declared so @capacitor/camera's Camera source can ask for it at
          runtime: the "Camera" button on the job-work / mark-as-done photo
@@ -72,4 +78,9 @@
     <!-- Not required — this keeps the app installable on tablets and devices
          with no rear camera, where the Gallery button still works. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Likewise not required: a punch without a fix is a normal outcome, so a
+         device with no GPS must still be able to install and clock in. -->
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 </manifest>

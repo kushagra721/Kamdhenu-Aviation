@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { kamdhenuApi } from '../../api/client.js';
@@ -6,14 +7,74 @@ import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
+import KamdhenuPunchResult from '../components/KamdhenuPunchResult.jsx';
 import KamdhenuMemberPickerModal from '../components/KamdhenuMemberPickerModal.jsx';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { scanFace } from '../../native/faceScanner.js';
 import { nativePhoto, isCancel } from '../components/kamdhenuCapture.js';
+import { currentPosition, formatCoords } from '../../utils/geolocation.js';
 import { isNativeApp } from '../../utils/native.js';
-import { CheckIcon, PlusIcon } from '../../components/icons.jsx';
+import { CameraIcon, CheckIcon, PlusIcon } from '../../components/icons.jsx';
 
 const time = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
+
+/**
+ * "12 August 2026, 10:23 AM" — the whole moment, for a record somebody keeps.
+ *
+ * The two halves use different locales on purpose: `en-IN` gives the day-first
+ * date this ERP reads everywhere else, while `en-US` is what reliably renders
+ * an uppercase AM/PM (several ICU builds emit "am"/"pm" for `en-IN`, and one
+ * lowercase meridiem in a column of uppercase ones looks like a bug).
+ */
+const dateTime = (iso) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+  const clock = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  return `${date}, ${clock}`;
+};
+
+/**
+ * One punch, in full: when it happened and where.
+ *
+ * Renders nothing at all when the punch has not happened — an "Marked OUT —"
+ * row with an em dash in it is a worse answer than the absence of the row,
+ * which already says the same thing.
+ *
+ * The address is shown as "Not available" rather than omitted when there are
+ * coordinates but no resolved address: the location IS recorded, and silently
+ * dropping the line would suggest otherwise.
+ */
+function PunchEntry({ label, at, location }) {
+  if (!at) return null;
+  const coords = location ? formatCoords(location.lat, location.lng) : null;
+  return (
+    <div className="kerp-punchlog__entry">
+      <span className={`kerp-punchlog__tag kerp-punchlog__tag--${label.toLowerCase().includes('in') ? 'in' : 'out'}`}>
+        {label}
+      </span>
+      <span className="kerp-punchlog__when">{dateTime(at)}</span>
+      {coords ? (
+        <>
+          <span className="kerp-punchlog__row">
+            <span className="kv__k">Latitude</span>
+            <span className="kv__v kerp-punchlog__num">{location.lat.toFixed(6)}</span>
+          </span>
+          <span className="kerp-punchlog__row">
+            <span className="kv__k">Longitude</span>
+            <span className="kv__v kerp-punchlog__num">{location.lng.toFixed(6)}</span>
+          </span>
+          <span className="kerp-punchlog__row">
+            <span className="kv__k">Address</span>
+            <span className="kv__v">{location.address || 'Not available'}</span>
+          </span>
+        </>
+      ) : (
+        <span className="kerp-punchlog__none">Location was not available.</span>
+      )}
+    </div>
+  );
+}
 
 /**
  * MARKED ATTENDANCE — one page, two flows, decided by the signed-in role.
@@ -43,7 +104,15 @@ const time = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '
 export default function KamdhenuMarkAttendancePage() {
   const navigate = useNavigate();
   const admin = useSelector(selectKamdhenuAdmin);
-  const isWorker = admin?.role === 'MEMBER';
+  // Anyone who is not ADMIN or SUPERVISOR marks only their own attendance —
+  // the tier the token carries, not the free-text job title beside it.
+  // The `!!admin` guard keeps the pre-session render on the supervisor branch,
+  // which is where it has always been — an unresolved account must not briefly
+  // paint somebody the self-service screen.
+  const isWorker = !!admin && admin.role !== 'ADMIN' && admin.role !== 'SUPERVISOR';
+  // Read once: the face scanner and the camera only exist in the app, so this
+  // decides which of the two flows every branch below renders.
+  const native = isNativeApp();
 
   const [rows, setRows] = useState([]);
   const [me, setMe] = useState(null);
@@ -57,6 +126,9 @@ export default function KamdhenuMarkAttendancePage() {
   const [photo, setPhoto] = useState(null);
   const [result, setResult] = useState(null);
   const [picking, setPicking] = useState(false);
+  // The one-tap face scan (Android only) — see `scanAndPunch`.
+  const [scanning, setScanning] = useState(false);
+  const [punch, setPunch] = useState(null);
 
   /** One request per render of this page — the daily bundle already carries
    *  every worker's punch state, so there is no per-row lookup. */
@@ -140,7 +212,7 @@ export default function KamdhenuMarkAttendancePage() {
    */
   const markSelected = async (member, direction) => {
     const id = member.userId || member.id;
-    if (!isNativeApp()) {
+    if (!native) {
       await mark(id, direction);
       return;
     }
@@ -155,6 +227,92 @@ export default function KamdhenuMarkAttendancePage() {
       if (isCancel(err)) return;
       setResult({ tone: 'error', title: 'Could not open the camera', message: err.message });
     }
+  };
+
+  /**
+   * ONE-TAP FACE PUNCH — the Android flow, and the reason the button is a
+   * camera rather than a plus.
+   *
+   * Tap, photograph a face, done. The app asserts NOTHING: it sends the
+   * embedding and the position, and the server decides **who** (by matching
+   * against the members this actor may punch for) and **which way** (from that
+   * member's own row for today). So there is no member to pick and no In/Out to
+   * choose — both were always answerable from data the server already had, and
+   * asking the user for them was asking them to repeat it.
+   *
+   * The position is requested ALONGSIDE the scan rather than before the camera:
+   * the location prompt and the camera intent would otherwise compete for the
+   * screen on first use. It resolves to null rather than failing, so a punch is
+   * never blocked by a missing fix.
+   *
+   * WEB IS UNTOUCHED — `markSelected`'s pick-a-member flow still applies there,
+   * because a desktop has no camera worth scanning and no face model to scan
+   * with.
+   *
+   * `expect` is the button a WORKER pressed ('IN' | 'OUT'), and it is sent as an
+   * ASSERTION for the server to check, never as the direction to write. Their
+   * screen has two buttons; the supervisor's kiosk has one and sends nothing.
+   */
+  const scanAndPunch = useCallback(async (expect = null) => {
+    setScanning(true);
+    // Held here so a failure path can still show the frame that was captured —
+    // "no face registered" is far more useful next to the photo of whoever was
+    // standing at the camera. Ownership passes to the dialog on success.
+    let objectUrl = null;
+    try {
+      const file = await nativePhoto(true, 'front');
+      if (!file) return;
+      objectUrl = URL.createObjectURL(file);
+
+      const [descriptor, position] = await Promise.all([scanFace(file), currentPosition()]);
+
+      const res = await kamdhenuApi.attendance.punch({
+        photo: file,
+        faceDescriptor: JSON.stringify(descriptor),
+        lat: position?.lat,
+        lng: position?.lng,
+        expect: expect || undefined,
+      });
+
+      // Which timestamp and which location belong to THIS punch depends on the
+      // direction the server chose, so both are read through it.
+      const inbound = res.direction === 'IN';
+      setPunch({
+        tone: 'success',
+        title: `Marked ${res.direction}`,
+        worker: res.worker,
+        direction: res.direction,
+        time: time(inbound ? res.attendance?.inAt : res.attendance?.outAt),
+        location: inbound ? res.attendance?.inLocation : res.attendance?.outLocation,
+        photoUrl: objectUrl,
+      });
+      objectUrl = null;
+      await load();
+    } catch (err) {
+      // Backing out of the camera is a decision, not a failure.
+      if (isCancel(err)) return;
+      const notRegistered = err.fields?.faceNotRegistered;
+      setPunch({
+        tone: 'error',
+        title: notRegistered ? 'No face registered' : 'Could not mark attendance',
+        message: err.message,
+        // `alreadyComplete` names the member it recognised, so the dialog can
+        // say who rather than just what.
+        worker: err.fields?.worker ?? null,
+        photoUrl: objectUrl,
+        action: notRegistered ? { label: 'Register face', to: '/kamdhenu/attendance/faces' } : null,
+      });
+      objectUrl = null;
+    } finally {
+      // Only reached with a URL still held when nothing took ownership of it.
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setScanning(false);
+    }
+  }, [load]);
+
+  const closePunch = () => {
+    if (punch?.photoUrl) URL.revokeObjectURL(punch.photoUrl);
+    setPunch(null);
   };
 
   // ---------------------------------------------------------------- worker --
@@ -177,21 +335,92 @@ export default function KamdhenuMarkAttendancePage() {
                 </p>
               </div>
 
+              {/*
+                A PUNCH IS A PLACE AND A MOMENT, not a clock reading.
+                "11:03" answers when within today and nothing else; a worker
+                checking their own record, or showing it to a supervisor, needs
+                the full date and where they were standing. Rendered once per
+                direction so the morning and the evening keep their own.
+              */}
+              <div className="kerp-punchlog">
+                <PunchEntry
+                  label="Marked IN"
+                  at={me?.attendance?.inAt}
+                  location={me?.attendance?.inLocation}
+                />
+                <PunchEntry
+                  label="Marked OUT"
+                  at={me?.attendance?.outAt}
+                  location={me?.attendance?.outLocation}
+                />
+              </div>
+
+              {/* `field__label` over a plain div, the same shape the Job Work,
+                  Voucher and Master detail pages use. The `kv__k`/`kv__v` spans
+                  this replaced are INLINE with no separator, so they rendered as
+                  "WORK HOURS00h 01m" — the label and value touching. */}
               <div className="kerp-detail-grid">
-                <div><span className="kv__k">In</span><span className="kv__v">{time(me?.attendance?.inAt)}</span></div>
-                <div><span className="kv__k">Out</span><span className="kv__v">{time(me?.attendance?.outAt)}</span></div>
-                <div><span className="kv__k">Work hours</span><span className="kv__v">{me?.attendance?.workHours || '—'}</span></div>
-                <div><span className="kv__k">Status</span><span className="kv__v">{me?.attendance?.status || 'Not marked'}</span></div>
+                <div>
+                  <div className="field__label">Work hours</div>
+                  <div>{me?.attendance?.workHours || '—'}</div>
+                </div>
+                <div>
+                  <div className="field__label">Status</div>
+                  <div>{me?.attendance?.status || 'Not marked'}</div>
+                </div>
               </div>
 
               {next === 'DONE' ? (
                 <div className="panel__empty">Today&apos;s attendance is complete.</div>
-              ) : (
+              ) : native ? (
+                /*
+                 * TWO BUTTONS, ONE OF WHICH IS LIVE.
+                 *
+                 * Both are always shown: a worker looking at this screen should
+                 * see the whole day's shape, not only the half of it available
+                 * this minute. The one that cannot apply yet is DISABLED rather
+                 * than hidden — a button that vanishes and reappears is harder
+                 * to trust than one that is plainly not yet your turn.
+                 *
+                 * Each opens the camera and scans; the server identifies the
+                 * face against this worker alone and writes the punch. The
+                 * pressed direction rides along as `expect` purely so a stale
+                 * screen is told it is stale instead of writing the other one.
+                 */
                 <>
-                  {/* The photo is the record of who was at the camera. Once
-                      Azure Face is configured it also becomes the verification
-                      the server runs — until then it is stored as evidence and
-                      the punch is recorded as SELFIE, not FACE. */}
+                  <div className="kerp-att-self__actions">
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={scanning || next !== 'IN'}
+                      onClick={() => scanAndPunch('IN')}
+                    >
+                      <CameraIcon size={16} /> Mark IN
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost"
+                      disabled={scanning || next !== 'OUT'}
+                      onClick={() => scanAndPunch('OUT')}
+                    >
+                      <CameraIcon size={16} /> Mark OUT
+                    </button>
+                  </div>
+                  <p className="kerp-att-self__hint">
+                    {next === 'IN'
+                      ? 'Tap Mark IN and face the camera. Your attendance is marked once your face matches.'
+                      : 'You are marked in. Tap Mark OUT and face the camera when you finish.'}
+                  </p>
+                </>
+              ) : (
+                /*
+                 * WEB KEEPS THE TWO-STEP FLOW. There is no face model in a
+                 * browser, so "open the camera and match" is not something this
+                 * build can honestly offer here — the photo is stored as the
+                 * record of who was at the camera and the punch is logged as
+                 * SELFIE rather than FACE.
+                 */
+                <>
                   <div className="kerp-imgpick__field">
                     <span className="kerp-imgpick__label">Photo for {next}</span>
                     <KamdhenuImagePicker
@@ -224,6 +453,34 @@ export default function KamdhenuMarkAttendancePage() {
           message={result?.message}
           onClose={() => setResult(null)}
         />
+
+        {/* The scan's outcome, same dialog the supervisor's kiosk uses — it
+            already shows the matched name, the direction and the place, which
+            is exactly what a worker needs to confirm after their own punch. */}
+        <KamdhenuPunchResult
+          open={!!punch}
+          tone={punch?.tone}
+          title={punch?.title}
+          message={punch?.message}
+          worker={punch?.worker}
+          direction={punch?.direction}
+          time={punch?.time}
+          location={punch?.location}
+          photoUrl={punch?.photoUrl}
+          actionLabel={punch?.action?.label}
+          onAction={punch?.action ? () => { const to = punch.action.to; closePunch(); navigate(to); } : undefined}
+          onClose={closePunch}
+        />
+
+        {scanning && createPortal(
+          <div className="kerp-scanning" role="status" aria-live="polite">
+            <div className="kerp-scanning__card">
+              <span className="spinner" />
+              <span>Matching face…</span>
+            </div>
+          </div>,
+          document.body
+        )}
       </KamdhenuListPage>
     );
   }
@@ -246,7 +503,25 @@ export default function KamdhenuMarkAttendancePage() {
       count={total}
       countLabel="Members"
       pagination={{ page, totalPages, onPageChange: setPage }}
-      create={{ label: 'Mark In', Icon: PlusIcon, onClick: () => setPicking(true) }}
+      /*
+       * TWO DIFFERENT ACTIONS BEHIND ONE BUTTON, and the label says which.
+       * In the app it scans a face and the server works out the rest, so it is
+       * a camera. On the web there is no face model, so it stays the member
+       * picker it has always been — same logic as before, untouched.
+       */
+      create={
+        native
+          /*
+           * WRAPPED, NOT PASSED BY REFERENCE. `onClick={create.onClick}` hands
+           * the handler React's click event as its first argument, which
+           * `scanAndPunch` would take as `expect` — a truthy object that reached
+           * the server as the string "[object Object]", failed the direction
+           * assertion, and refused every supervisor scan with "has not marked in
+           * today yet". The kiosk asserts no direction; it must send none.
+           */
+          ? { label: 'Scan face', Icon: CameraIcon, onClick: () => scanAndPunch() }
+          : { label: 'Mark In', Icon: PlusIcon, onClick: () => setPicking(true) }
+      }
     >
       {error && <div className="alert alert--error">{error}</div>}
       <KamdhenuDataTable
@@ -263,7 +538,7 @@ export default function KamdhenuMarkAttendancePage() {
         <KamdhenuMemberPickerModal
           title="Mark attendance"
           members={rows}
-          requireFace={isNativeApp()}
+          requireFace={native}
           actionFor={nextFor}
           busyId={busyId}
           onSelect={markSelected}
@@ -284,6 +559,44 @@ export default function KamdhenuMarkAttendancePage() {
         onAction={result?.action ? () => { setResult(null); navigate(result.action.to); } : undefined}
         onClose={() => setResult(null)}
       />
+
+      {/* The scan's own outcome — who was recognised, which way they were
+          punched, and where. A different question from the dialog above, which
+          reports on an action the user had already fully described. */}
+      <KamdhenuPunchResult
+        open={!!punch}
+        tone={punch?.tone}
+        title={punch?.title}
+        message={punch?.message}
+        worker={punch?.worker}
+        direction={punch?.direction}
+        time={punch?.time}
+        location={punch?.location}
+        photoUrl={punch?.photoUrl}
+        actionLabel={punch?.action?.label}
+        onAction={punch?.action ? () => { const to = punch.action.to; closePunch(); navigate(to); } : undefined}
+        onClose={closePunch}
+      />
+
+      {/*
+        A blocking overlay, portaled to <body> for the same reason the FAB and
+        the drawer are: `.page` is transform-animated, which makes it the
+        containing block for anything fixed inside it.
+
+        It exists because the work between the camera closing and the answer
+        arriving — reading the file, running the face model, waiting on a GPS
+        fix, the upload — is seconds long with nothing on screen to show for it,
+        and a second tap during that window would open the camera again.
+      */}
+      {scanning && createPortal(
+        <div className="kerp-scanning" role="status" aria-live="polite">
+          <div className="kerp-scanning__card">
+            <span className="spinner" />
+            <span>Matching face…</span>
+          </div>
+        </div>,
+        document.body
+      )}
     </KamdhenuListPage>
   );
 }
