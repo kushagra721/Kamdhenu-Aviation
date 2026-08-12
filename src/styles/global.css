@@ -13892,40 +13892,9 @@ a.btn {
   text-align: center;
 }
 
-/* Square, so a portrait phone shot and a landscape one present identically —
-   the frame is fixed and `object-fit` decides what fills it. */
-.kerp-punch__shot {
-  position: relative;
-  width: 148px;
-  height: 148px;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 2px solid var(--border);
-  background: var(--surface-2);
-  flex-shrink: 0;
-}
-.kerp-punch__shot img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* IN / OUT over the photo, because the direction is the server's answer and
-   belongs with the evidence rather than in a field list below it. */
-.kerp-punch__badge {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #fff;
-}
-.kerp-punch__badge--in { background: #10b981; }
-.kerp-punch__badge--out { background: #f97316; }
+/* The photo and its IN/OUT badge are defined with the stamp, at the end of this
+   file — the capture stopped being a small square thumbnail when it became a
+   stamped record. Search `.kerp-stamp`. */
 
 .kerp-punch__who {
   display: flex;
@@ -14015,7 +13984,6 @@ a.btn {
 }
 
 @media (max-width: 400px) {
-  .kerp-punch__shot { width: 120px; height: 120px; }
   .kerp-punch__facts { grid-template-columns: 1fr; }
 }
 
@@ -14107,4 +14075,122 @@ a.btn {
     gap: 0;
   }
   .kerp-punchlog__row .kv__v { text-align: left; }
+}
+
+
+/* ---- The stamped attendance photo (GPS-camera convention) ---------------- */
+/* Replaces the small square thumbnail: the capture is now the centrepiece,
+   carrying its own where-and-when the way a site photo is expected to. */
+.kerp-punch__shot {
+  position: relative;
+  width: 100%;
+  /* Portrait, because it is a selfie from a phone's front camera. Fixed so a
+     tall and a wide capture present identically and the stamp always sits in
+     the same place. */
+  aspect-ratio: 3 / 4;
+  max-height: 46vh;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #0b1120;
+}
+.kerp-punch__shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* IN / OUT over the photo, top-left — the server's answer, on the evidence. */
+.kerp-punch__badge {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.kerp-punch__badge--in { background: #10b981; }
+.kerp-punch__badge--out { background: #f97316; }
+
+/* The stamp itself, pinned across the bottom. Deliberately full-width rather
+   than a floating card: an address wraps, and a card that grows sideways would
+   push its own text off the photo. */
+.kerp-stamp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  background: rgba(8, 12, 24, 0.72);
+  backdrop-filter: blur(2px);
+  color: #fff;
+}
+
+.kerp-stamp__map {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.12);
+}
+/* The offline fallback: a pin where the map would be, same footprint so the
+   text beside it does not shift when the tile fails to load. */
+.kerp-stamp__map--pin {
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+}
+
+.kerp-stamp__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kerp-stamp__place {
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  /* Two lines at most — a long place name must not push the coordinates and
+     the timestamp, which are the parts that matter, off the photo. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kerp-stamp__addr {
+  font-size: 11px;
+  line-height: 1.3;
+  opacity: 0.85;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kerp-stamp__line {
+  font-size: 11px;
+  line-height: 1.4;
+  /* Tabular so the two coordinate lines align under each other rather than
+     jittering by digit width. */
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 400px) {
+  .kerp-punch__shot { max-height: 42vh; }
+  .kerp-stamp__map { width: 60px; height: 60px; }
+  .kerp-stamp__place { font-size: 12.5px; }
 }

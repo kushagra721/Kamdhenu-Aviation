@@ -56,6 +56,19 @@ dependencies {
     // leave a worker unable to clock in.
     implementation 'com.google.mlkit:face-detection:16.1.7'
     implementation 'org.tensorflow:tensorflow-lite:2.16.1'
+
+    // CameraX drives the LIVE scanner (FaceScanActivity): a preview the worker
+    // sees, an analysis stream ML Kit watches for a face, and a still capture
+    // taken the moment one holds steady. The system camera app cannot do this —
+    // it hands back a photo only after the user presses a shutter, which is the
+    // extra step this feature exists to remove.
+    //
+    // `camera-view` is what supplies PreviewView; the other three are the core,
+    // the Camera2 backend and the lifecycle binding.
+    implementation "androidx.camera:camera-core:$cameraxVersion"
+    implementation "androidx.camera:camera-camera2:$cameraxVersion"
+    implementation "androidx.camera:camera-lifecycle:$cameraxVersion"
+    implementation "androidx.camera:camera-view:$cameraxVersion"
 }
 
 apply from: 'capacitor.build.gradle'

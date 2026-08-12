@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The live attendance scanner.
+
+  Laid out to match the reference the product was specified against: a coloured
+  banner naming what is happening, the camera filling everything below it, and a
+  centred guide rectangle the worker lines their face up with. The guide is
+  STATIC — it is where to stand, not a box that chases the face. A tracking box
+  looks impressive and tells the user nothing they can act on, whereas a fixed
+  frame plus the hint line underneath ("Move a little closer") does.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <androidx.camera.view.PreviewView
+        android:id="@+id/preview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- The alignment guide. Sized in dp rather than a percentage so it stays
+         the same physical size across screen densities. -->
+    <View
+        android:layout_width="200dp"
+        android:layout_height="260dp"
+        android:layout_gravity="center"
+        android:background="@drawable/face_guide" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="vertical"
+        android:background="#CC0B1120"
+        android:fitsSystemWindows="true">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <TextView
+                android:id="@+id/banner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="16dp"
+                android:gravity="center"
+                android:textColor="#FFFFFF"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:text="Mark Your Attendance" />
+
+            <!-- A way out that is not the system back gesture, which on a
+                 gesture-navigation device is easy to miss and easy to fire by
+                 accident while holding the phone at arm's length. -->
+            <TextView
+                android:id="@+id/close"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|center_vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp"
+                android:contentDescription="Close the scanner"
+                android:text="✕" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="72dp"
+        android:paddingStart="22dp"
+        android:paddingEnd="22dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:background="@drawable/hint_pill"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:text="Look at the camera" />
+
+    <!-- Shown for a beat once the capture succeeds, so the scan does not just
+         vanish while the result screen behind it loads. -->
+    <LinearLayout
+        android:id="@+id/success_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="#E610B981"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:textSize="56sp"
+            android:text="✓" />
+
+        <TextView
+            android:id="@+id/success_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:text="Face captured" />
+    </LinearLayout>
+</FrameLayout>

@@ -92,3 +92,67 @@ export const scanFace = async (file) => {
   if (!result) throw new Error('No face was detected in that photo. Fill the frame with your face and try again.');
   return result;
 };
+
+/**
+ * ============================================================================
+ *  LIVE SCAN — the camera decides when, not the user
+ * ============================================================================
+ *
+ * Opens the native scanner (FaceScanActivity): a preview that is already
+ * watching, and that captures by itself the moment a face is properly framed.
+ * Returns `{ descriptor, photo }` where `photo` is a base64 JPEG of the frame
+ * that was actually scanned, or `null` when the user backed out.
+ *
+ * WHY THIS IS NOT THE OLD `scanFace(file)` FLOW. That one needed a photo first
+ * — open the system camera, frame up, press the shutter, wait, then find out
+ * whether it matched. Three deliberate actions to answer a question the camera
+ * could have answered on its own. `scanFace` remains for ENROLMENT, where
+ * choosing the picture that goes on file is the point.
+ *
+ * NATIVE ONLY, and it says so rather than failing obscurely: the embedding must
+ * come from the same FaceNet model the enrolments were made with, and that
+ * model is native. A browser-side detector would produce vectors comparable
+ * with nothing already stored.
+ */
+export const liveScanFace = async () => {
+  if (!isNativeApp()) {
+    throw new Error('Live face scanning is only available in the Kamdhenu Aviation mobile app.');
+  }
+  const result = await FaceScanner.liveScan({ title: 'Mark Your Attendance' });
+  // A cancel is a normal outcome and must not read as a failure — the callers
+  // check for null and simply stop, showing nothing.
+  if (!result || result.cancelled) return null;
+  if (!result.descriptor) throw new Error('The scan did not produce a face. Try again in better light.');
+  return {
+    descriptor: result.descriptor,
+    descriptorMirrored: result.descriptorMirrored || null,
+    photo: result.photo || null,
+    /*
+     * The scanner's OWN position fix, or null.
+     *
+     * It is taken natively because this page's `navigator.geolocation` request
+     * cannot complete while the scanner covers the WebView — a backgrounded
+     * WebView throttles its timers and cannot raise the permission prompt, so
+     * every punch recorded "Location not available" with the permission granted
+     * and GPS on. The activity that is actually in the foreground asks instead.
+     */
+    lat: Number.isFinite(result.lat) ? result.lat : null,
+    lng: Number.isFinite(result.lng) ? result.lng : null,
+  };
+};
+
+/**
+ * The scanner hands back base64; every upload path here wants a File.
+ *
+ * Returns null for a missing photo rather than throwing. The photo is evidence
+ * attached to the punch, not the punch itself — the descriptor is what marks
+ * attendance — so a frame that failed to come back must not stop somebody
+ * clocking in.
+ */
+export const base64ToFile = (base64, name = `scan-${Date.now()}.jpg`) => {
+  if (!base64) return null;
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new File([bytes], name, { type: 'image/jpeg' });
+};

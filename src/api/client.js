@@ -3,26 +3,48 @@ import { isNativeApp } from '../utils/native.js';
 /**
  * Where the API lives.
  *
- * Web takes `VITE_API_URL` verbatim. The **native (Capacitor) build** can't:
- * inside the WebView `localhost` is the phone/emulator itself, so a dev-machine
- * URL of `http://localhost:5000` resolves to nothing and every request fails
- * with "Cannot reach the server" — which is exactly what it looked like.
+ * **`VITE_API_URL` IS THE ONLY SWITCH.** Point it at the deployed API and both
+ * the web build and the APK use it; point it back at localhost and both go back
+ * to your machine. Nothing else needs editing to move between the two.
  *
- * `VITE_NATIVE_API_URL` is the explicit override (set it to your LAN IP for a
- * real device, or the deployed https URL). With it unset, a localhost host is
- * rewritten to **10.0.2.2**, the Android emulator's standing alias for the host
- * machine — so the default `.env` works in the emulator with no extra setup.
- * Note any http:// host must also be allowed in the app's
- * network_security_config.xml, or Android blocks it before we ever see it.
+ * The one thing the native build cannot take verbatim is a LOCALHOST url:
+ * inside the WebView `localhost` is the phone itself, never your PC, so it
+ * resolves to nothing and every request fails with "Cannot reach the server".
+ * Only in that case does a substitute get used:
+ *
+ *   VITE_NATIVE_API_URL   your machine's LAN IP, for a real device
+ *   10.0.2.2              the emulator's standing alias for the host machine,
+ *                         used when the above is unset, so the default `.env`
+ *                         works in the emulator with no extra setup
+ *
+ * `VITE_NATIVE_API_URL` is therefore a **local-development substitute, not a
+ * general override** — that ordering is the point. It used to win over
+ * `VITE_API_URL` unconditionally, so switching the API to the live host left a
+ * stale LAN IP baked into the APK: the web build moved and the app kept calling
+ * a laptop. A leftover value is now simply ignored once the API is a real host,
+ * which is the behaviour you want from a variable whose whole purpose is to
+ * paper over `localhost`.
+ *
+ * An http:// host must also be allowed in network_security_config.xml, or
+ * Android blocks it before we ever see it. https needs nothing.
  */
+
+/** Hosts that mean "this device" inside a WebView, and so can never reach the
+ *  machine the API is running on. */
+const LOCAL_API_HOST = /^(https?:\/\/)(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?=[:/]|$)/i;
+
 const resolveApiUrl = () => {
   const web = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
   if (!isNativeApp()) return web;
 
+  // A real host is reachable from the phone as-is. This test comes FIRST so a
+  // forgotten VITE_NATIVE_API_URL cannot hijack a deployed build.
+  if (!LOCAL_API_HOST.test(web)) return web;
+
   const native = import.meta.env.VITE_NATIVE_API_URL;
   if (native) return native;
 
-  return web.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)(?=[:/]|$)/i, '$110.0.2.2');
+  return web.replace(LOCAL_API_HOST, '$110.0.2.2');
 };
 
 // Trailing slash trimmed once, here, because every caller below appends a path

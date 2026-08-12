@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The alignment guide: an outline only, so it frames the face without
+     covering any of it. Purple to match the app's brand and the reference. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <stroke android:width="3dp" android:color="#7C3AED" />
+    <corners android:radius="10dp" />
+    <solid android:color="#00000000" />
+</shape>

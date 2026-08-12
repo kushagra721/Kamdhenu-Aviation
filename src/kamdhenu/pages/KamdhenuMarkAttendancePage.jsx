@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -10,7 +10,7 @@ import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import KamdhenuPunchResult from '../components/KamdhenuPunchResult.jsx';
 import KamdhenuMemberPickerModal from '../components/KamdhenuMemberPickerModal.jsx';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
-import { scanFace } from '../../native/faceScanner.js';
+import { scanFace, liveScanFace, base64ToFile } from '../../native/faceScanner.js';
 import { nativePhoto, isCancel } from '../components/kamdhenuCapture.js';
 import { currentPosition, formatCoords } from '../../utils/geolocation.js';
 import { isNativeApp } from '../../utils/native.js';
@@ -129,6 +129,13 @@ export default function KamdhenuMarkAttendancePage() {
   // The one-tap face scan (Android only) — see `scanAndPunch`.
   const [scanning, setScanning] = useState(false);
   const [punch, setPunch] = useState(null);
+  /*
+   * A ref, not the `scanning` state, guards re-entry. State is applied on the
+   * next render, so two taps in the same tick both read `false` and both open
+   * the scanner — and a double punch is exactly what this feature must not do.
+   * `scanning` stays as the flag the busy overlay renders from.
+   */
+  const scanningRef = useRef(false);
 
   /** One request per render of this page — the daily bundle already carries
    *  every worker's punch state, so there is no per-row lookup. */
@@ -230,45 +237,68 @@ export default function KamdhenuMarkAttendancePage() {
   };
 
   /**
-   * ONE-TAP FACE PUNCH — the Android flow, and the reason the button is a
-   * camera rather than a plus.
+   * ONE-TAP FACE PUNCH — the camera does the work.
    *
-   * Tap, photograph a face, done. The app asserts NOTHING: it sends the
-   * embedding and the position, and the server decides **who** (by matching
-   * against the members this actor may punch for) and **which way** (from that
-   * member's own row for today). So there is no member to pick and no In/Out to
-   * choose — both were always answerable from data the server already had, and
-   * asking the user for them was asking them to repeat it.
+   * Tap once and the live scanner opens; it watches, fires by itself when a
+   * face is properly framed, and the punch follows. There is no shutter to
+   * press and no photo to approve — those were three deliberate actions
+   * standing in front of a question the camera could answer on its own.
    *
-   * The position is requested ALONGSIDE the scan rather than before the camera:
-   * the location prompt and the camera intent would otherwise compete for the
-   * screen on first use. It resolves to null rather than failing, so a punch is
-   * never blocked by a missing fix.
+   * The app asserts NOTHING beyond that: it sends the embedding and the
+   * position, and the server decides **who** (by matching against the members
+   * this actor may punch for) and **which way** (from that member's own row for
+   * today). No member to pick, no In/Out to choose.
+   *
+   * The position is requested WHILE the scanner is open, so the fix is usually
+   * already in hand by the time a face is captured. It resolves to null rather
+   * than failing, so a punch is never blocked by a missing fix.
    *
    * WEB IS UNTOUCHED — `markSelected`'s pick-a-member flow still applies there,
-   * because a desktop has no camera worth scanning and no face model to scan
-   * with.
+   * because a browser has no face model whose vectors could be compared with
+   * the enrolments already on file.
    *
    * `expect` is the button a WORKER pressed ('IN' | 'OUT'), and it is sent as an
    * ASSERTION for the server to check, never as the direction to write. Their
    * screen has two buttons; the supervisor's kiosk has one and sends nothing.
    */
   const scanAndPunch = useCallback(async (expect = null) => {
-    setScanning(true);
+    // A second tap while the scanner is open would launch it twice and, worse,
+    // could land two punches for the same person. The scanner has its own guard
+    // against re-firing; this is the one for the button.
+    if (scanningRef.current) return;
+    scanningRef.current = true;
     // Held here so a failure path can still show the frame that was captured —
     // "no face registered" is far more useful next to the photo of whoever was
     // standing at the camera. Ownership passes to the dialog on success.
     let objectUrl = null;
     try {
-      const file = await nativePhoto(true, 'front');
-      if (!file) return;
-      objectUrl = URL.createObjectURL(file);
+      const scan = await liveScanFace();
+      if (!scan) return; // backed out of the scanner
 
-      const [descriptor, position] = await Promise.all([scanFace(file), currentPosition()]);
+      setScanning(true);
+      // Null when the frame did not come back. The punch still goes ahead —
+      // the descriptor is what marks attendance; the photo is evidence attached
+      // to it, and losing the evidence must not lose the punch.
+      const file = base64ToFile(scan.photo);
+      objectUrl = file ? URL.createObjectURL(file) : null;
+
+      /*
+       * THE SCANNER'S OWN FIX FIRST, taken while it was the foreground activity
+       * — see `liveScanFace`. `currentPosition()` is only the fallback, for a
+       * device where the native providers gave nothing; by then the WebView is
+       * back in front, so it can actually complete.
+       */
+      const position = scan.lat !== null && scan.lng !== null
+        ? { lat: scan.lat, lng: scan.lng }
+        : await currentPosition();
 
       const res = await kamdhenuApi.attendance.punch({
-        photo: file,
-        faceDescriptor: JSON.stringify(descriptor),
+        photo: file || undefined,
+        faceDescriptor: JSON.stringify(scan.descriptor),
+        // Both orientations; the server takes whichever is closer. See
+        //  — enrolment and identification come from opposite
+        // lenses, so one of the two is always the mirror of the other.
+        faceDescriptorMirrored: scan.descriptorMirrored ? JSON.stringify(scan.descriptorMirrored) : undefined,
         lat: position?.lat,
         lng: position?.lng,
         expect: expect || undefined,
@@ -282,7 +312,7 @@ export default function KamdhenuMarkAttendancePage() {
         title: `Marked ${res.direction}`,
         worker: res.worker,
         direction: res.direction,
-        time: time(inbound ? res.attendance?.inAt : res.attendance?.outAt),
+        at: inbound ? res.attendance?.inAt : res.attendance?.outAt,
         location: inbound ? res.attendance?.inLocation : res.attendance?.outLocation,
         photoUrl: objectUrl,
       });
@@ -292,10 +322,22 @@ export default function KamdhenuMarkAttendancePage() {
       // Backing out of the camera is a decision, not a failure.
       if (isCancel(err)) return;
       const notRegistered = err.fields?.faceNotRegistered;
+      /*
+       * A refused match reports HOW FAR OFF it was.
+       *
+       * "Face not recognised" alone is unactionable — it cannot distinguish a
+       * stranger (distance ~1.3) from a real worker whose enrolment is poor
+       * (~0.5, just over the line). The number is what says whether to retry, to
+       * re-enrol, or to move the threshold, and without it that is guesswork.
+       */
+      const distance = err.fields?.distance;
+      const threshold = err.fields?.threshold;
       setPunch({
         tone: 'error',
         title: notRegistered ? 'No face registered' : 'Could not mark attendance',
-        message: err.message,
+        message: distance !== undefined && distance !== null
+          ? `${err.message} (closest match ${distance}, needs ${threshold} or less)`
+          : err.message,
         // `alreadyComplete` names the member it recognised, so the dialog can
         // say who rather than just what.
         worker: err.fields?.worker ?? null,
@@ -307,6 +349,7 @@ export default function KamdhenuMarkAttendancePage() {
       // Only reached with a URL still held when nothing took ownership of it.
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       setScanning(false);
+      scanningRef.current = false;
     }
   }, [load]);
 
@@ -464,7 +507,7 @@ export default function KamdhenuMarkAttendancePage() {
           message={punch?.message}
           worker={punch?.worker}
           direction={punch?.direction}
-          time={punch?.time}
+          at={punch?.at}
           location={punch?.location}
           photoUrl={punch?.photoUrl}
           actionLabel={punch?.action?.label}
@@ -570,7 +613,7 @@ export default function KamdhenuMarkAttendancePage() {
         message={punch?.message}
         worker={punch?.worker}
         direction={punch?.direction}
-        time={punch?.time}
+        at={punch?.at}
         location={punch?.location}
         photoUrl={punch?.photoUrl}
         actionLabel={punch?.action?.label}
