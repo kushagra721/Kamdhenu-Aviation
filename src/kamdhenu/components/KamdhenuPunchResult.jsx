@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Modal from '../../components/Modal.jsx';
+import { placeFrom, stampTime } from './punchStamp.js';
 
 /**
  * THE OUTCOME OF A LIVE FACE SCAN.
@@ -26,60 +27,30 @@ import Modal from '../../components/Modal.jsx';
  */
 
 /**
- * The headline line of the stamp — "Bijnor, Uttar Pradesh, India".
+ * The little map square beside the stamp — OpenStreetMap's keyless static
+ * renderer, with a drawn pin as the fallback.
  *
- * Derived from the one address string the server stores rather than from extra
- * columns. Postcodes and house numbers are dropped because they say nothing at
- * a glance, and the last three remaining parts are the town/state/country a
- * person actually reads. The full string still renders underneath, so nothing
- * this heuristic drops is lost — it only decides what goes in bold.
- */
-const placeFrom = (address) => {
-  if (!address) return null;
-  const parts = address
-    .split(',')
-    .map((p) => p.trim())
-    .filter((p) => p && !/^\d[\d\s-]*$/.test(p));
-  if (parts.length === 0) return null;
-  return parts.slice(-3).join(', ');
-};
-
-/** "12 August 2026, 11:03 AM GMT +05:30" — the moment plus the offset it was
- *  read in, because an attendance record crossing timezones without one is
- *  ambiguous exactly when it matters. */
-const stampTime = (iso) => {
-  if (!iso) return null;
-  const d = new Date(iso);
-  const date = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-  const clock = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-  const mins = -d.getTimezoneOffset();
-  const sign = mins < 0 ? '-' : '+';
-  const abs = Math.abs(mins);
-  const offset = `${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
-  return `${date}, ${clock} GMT ${offset}`;
-};
-
-/**
- * A map thumbnail for the stamp, falling back to a plain pin.
+ * Failure has to be ordinary here: this is somebody else's service, called from
+ * a site with poor signal, and the pin keeps the same footprint so the stamp
+ * reads identically either way. The coordinates printed beside it are the
+ * record; this square is only orientation.
  *
- * OpenStreetMap's static renderer needs no key, which is the only reason a map
- * is here at all. It is also somebody else's service on a site with poor signal,
- * so a failure has to be ordinary: `onError` swaps in a pin glyph and the stamp
- * reads exactly the same. The coordinates beside it are the real record; this
- * square is orientation, not data.
+ * NOTE this is the ON-SCREEN card only. `utils/stampPhoto.js` burns the same
+ * lines into the JPEG and deliberately draws its pin rather than fetching a
+ * tile — a cross-origin image would taint the canvas, and a tainted canvas
+ * makes the export throw, which would cost the punch its photo.
  */
 function StampMap({ lat, lng }) {
   const [failed, setFailed] = useState(false);
-  if (failed || !Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return <span className="kerp-stamp__map kerp-stamp__map--pin" aria-hidden="true">📍</span>;
-  }
+  if (failed) return <div className="kerp-stamp__map kerp-stamp__map--pin" aria-hidden="true" />;
   return (
     <img
       className="kerp-stamp__map"
       alt=""
+      aria-hidden="true"
       loading="lazy"
       onError={() => setFailed(true)}
-      src={`https://staticmap.openstreetmap.de/staticmap.php?center=${lat},${lng}&zoom=15&size=150x150&maptype=mapnik&markers=${lat},${lng},red-pushpin`}
+      src={`https://staticmap.openstreetmap.de/staticmap.php?center=${lat},${lng}&zoom=15&size=160x160&markers=${lat},${lng},red-pushpin`}
     />
   );
 }
@@ -99,6 +70,13 @@ export default function KamdhenuPunchResult({
   location,
   /** Object URL of the frame that was scanned. */
   photoUrl,
+  /**
+   * True when the JPEG already carries the stamp, burned in before upload.
+   * The overlay below is then suppressed — the same four lines drawn twice,
+   * once in pixels and once in DOM, reads as a rendering fault rather than as
+   * emphasis.
+   */
+  photoStamped = false,
   actionLabel,
   onAction,
   onClose,
@@ -124,7 +102,7 @@ export default function KamdhenuPunchResult({
             {/* The stamp. Rendered over the photo rather than burned into it:
                 the pixels stay the untouched capture, which is what makes them
                 worth anything as evidence. */}
-            {(hasFix || when) && (
+            {!photoStamped && (hasFix || when) && (
               <div className="kerp-stamp">
                 {hasFix && <StampMap lat={location.lat} lng={location.lng} />}
                 <div className="kerp-stamp__body">

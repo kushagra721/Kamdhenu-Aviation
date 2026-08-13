@@ -10,11 +10,13 @@ import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import KamdhenuPunchResult from '../components/KamdhenuPunchResult.jsx';
 import KamdhenuMemberPickerModal from '../components/KamdhenuMemberPickerModal.jsx';
+import Modal from '../../components/Modal.jsx';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { scanFace, liveScanFace, base64ToFile } from '../../native/faceScanner.js';
 import { nativePhoto, isCancel } from '../components/kamdhenuCapture.js';
 import { currentPosition, formatCoords } from '../../utils/geolocation.js';
 import { primeAudio, playPunchTone, playErrorTone } from '../../utils/feedback.js';
+import { stampPhoto } from '../../utils/stampPhoto.js';
 import { isNativeApp } from '../../utils/native.js';
 import { CameraIcon, CheckIcon, PlusIcon } from '../../components/icons.jsx';
 
@@ -133,6 +135,16 @@ export default function KamdhenuMarkAttendancePage() {
   // The one-tap face scan (Android only) — see `scanAndPunch`.
   const [scanning, setScanning] = useState(false);
   const [punch, setPunch] = useState(null);
+  /*
+   * The supervisor/admin kiosk now ASKS which way round before the camera
+   * opens. It used to scan straight away and let the server derive the
+   * direction from the worker's own record, which is still what happens — the
+   * choice rides along as `expect`, an assertion, so choosing OUT for somebody
+   * who never marked in is refused and named rather than quietly written as an
+   * IN. Stating the intent up front is also what makes that refusal legible:
+   * "has not marked in yet" only means something if you asked for OUT.
+   */
+  const [choosing, setChoosing] = useState(false);
   /*
    * A ref, not the `scanning` state, guards re-entry. State is applied on the
    * next render, so two taps in the same tick both read `false` and both open
@@ -306,8 +318,39 @@ export default function KamdhenuMarkAttendancePage() {
         ? { lat: scan.lat, lng: scan.lng }
         : await currentPosition();
 
+      /*
+       * STAMP THE PHOTO BEFORE IT LEAVES THE DEVICE.
+       *
+       * The address comes from the server's own geocoder rather than a second
+       * one here, so the line printed across the picture is the same string the
+       * punch will store — a photo whose stamp disagreed with the record would
+       * be worse than one with no stamp at all.
+       *
+       * Both steps are best effort. A geocoder timeout drops the address line
+       * and keeps the coordinates; a canvas failure returns the original frame.
+       * Neither may cost the punch its evidence.
+       */
+      let address = null;
+      if (position) {
+        try {
+          const geo = await kamdhenuApi.attendance.geocode({ lat: position.lat, lng: position.lng });
+          address = geo?.address || null;
+        } catch {
+          address = null;
+        }
+      }
+      const stamped = file
+        ? await stampPhoto(file, { lat: position?.lat, lng: position?.lng, address, at: new Date() })
+        : null;
+      if (stamped && stamped !== file) {
+        // The dialog shows what was actually uploaded, so the object URL has to
+        // follow the stamped frame rather than the original.
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(stamped);
+      }
+
       const res = await kamdhenuApi.attendance.punch({
-        photo: file || undefined,
+        photo: stamped || file || undefined,
         faceDescriptor: JSON.stringify(scan.descriptor),
         // Both orientations; the server takes whichever is closer. See
         //  — enrolment and identification come from opposite
@@ -339,6 +382,7 @@ export default function KamdhenuMarkAttendancePage() {
         at: inbound ? res.attendance?.inAt : res.attendance?.outAt,
         location: inbound ? res.attendance?.inLocation : res.attendance?.outLocation,
         photoUrl: objectUrl,
+        photoStamped: Boolean(stamped && stamped !== file),
       });
       objectUrl = null;
       await load();
@@ -541,6 +585,7 @@ export default function KamdhenuMarkAttendancePage() {
           at={punch?.at}
           location={punch?.location}
           photoUrl={punch?.photoUrl}
+        photoStamped={punch?.photoStamped}
           actionLabel={punch?.action?.label}
           onAction={punch?.action ? () => { const to = punch.action.to; closePunch(); navigate(to); } : undefined}
           onClose={closePunch}
@@ -595,7 +640,7 @@ export default function KamdhenuMarkAttendancePage() {
            * assertion, and refused every supervisor scan with "has not marked in
            * today yet". The kiosk asserts no direction; it must send none.
            */
-          ? { label: 'Scan face', Icon: CameraIcon, onClick: () => scanAndPunch() }
+          ? { label: 'Scan face', Icon: CameraIcon, onClick: () => setChoosing(true) }
           : { label: 'Mark In', Icon: PlusIcon, onClick: () => setPicking(true) }
       }
     >
@@ -649,6 +694,7 @@ export default function KamdhenuMarkAttendancePage() {
         at={punch?.at}
         location={punch?.location}
         photoUrl={punch?.photoUrl}
+        photoStamped={punch?.photoStamped}
         actionLabel={punch?.action?.label}
         onAction={punch?.action ? () => { const to = punch.action.to; closePunch(); navigate(to); } : undefined}
         onClose={closePunch}
@@ -672,6 +718,39 @@ export default function KamdhenuMarkAttendancePage() {
           </div>
         </div>,
         document.body
+      )}
+
+      {/*
+        IN or OUT, asked before the camera opens.
+
+        Both are always enabled here, unlike the worker's own card where the
+        one that cannot apply is greyed out: the supervisor does not yet know
+        WHO they are about to scan, so there is no record to read a next action
+        from. The server does that check once the face is identified.
+      */}
+      {choosing && (
+        <Modal title="Mark attendance" onClose={() => setChoosing(false)}>
+          <p className="kerp-att-choose__hint">
+            Choose the direction, then hold the camera up to the person. Their face
+            decides who is marked; this decides which way round.
+          </p>
+          <div className="kerp-att-choose">
+            <button
+              type="button"
+              className="btn kerp-att-choose__btn"
+              onClick={() => { setChoosing(false); scanAndPunch('IN'); }}
+            >
+              <CameraIcon size={18} /> Mark IN
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost kerp-att-choose__btn"
+              onClick={() => { setChoosing(false); scanAndPunch('OUT'); }}
+            >
+              <CameraIcon size={18} /> Mark OUT
+            </button>
+          </div>
+        </Modal>
       )}
     </KamdhenuListPage>
   );

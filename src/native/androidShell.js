@@ -136,6 +136,13 @@ const setupBackButton = async () => {
   try {
     const { App } = await import('@capacitor/app');
     App.addListener('backButton', ({ canGoBack }) => {
+      /*
+       * The forced-update dialog swallows back entirely — it is not an overlay
+       * to be closed. Without this the press would fall through to
+       * `history.back()` (navigating the app invisibly underneath it) or to
+       * `minimizeApp()`, and "forced" would mean "press back once".
+       */
+      if (document.querySelector('.kerp-update-gate')) return;
       if (closeTopOverlay()) return;
       if (canGoBack && window.history.length > 1) {
         window.history.back();

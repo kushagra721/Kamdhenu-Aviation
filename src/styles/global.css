@@ -14263,3 +14263,125 @@ a.btn {
   background: var(--surface-2);
   display: block;
 }
+
+/* --- Forced update gate (native only) --------------------------------
+   Deliberately not `.modal-overlay`: that class is what the hardware back
+   button looks for to close a dialog, and this one must not be closable.
+   z-index sits above every other portal target for the same reason — a
+   toast or a drawer appearing over it would suggest the app is still
+   usable underneath. */
+.kerp-update-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  padding-top: max(24px, env(safe-area-inset-top));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  background: rgba(9, 13, 26, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.kerp-update-gate__card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 26px 22px 22px;
+  text-align: center;
+  box-shadow: 0 26px 60px -24px rgba(9, 13, 26, 0.7);
+}
+
+.kerp-update-gate__icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.kerp-update-gate__title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.kerp-update-gate__text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.kerp-update-gate__versions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 18px 0 20px;
+  padding: 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.kerp-update-gate__versions span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.kerp-update-gate__versions strong {
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.kerp-update-gate__arrow {
+  font-size: 15px;
+  color: var(--text-faint);
+}
+
+.kerp-update-gate__btn {
+  display: block;
+  width: 100%;
+  text-decoration: none;
+  text-align: center;
+}
+
+.kerp-update-gate__note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* --- Mark IN / Mark OUT chooser (supervisor kiosk) --------------------
+   Two equal, full-width targets: this is a decision made at arm's length,
+   often one-handed, with somebody already standing in front of the camera. */
+.kerp-att-choose__hint {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.kerp-att-choose {
+  display: grid;
+  gap: 10px;
+}
+
+.kerp-att-choose__btn {
+  width: 100%;
+  justify-content: center;
+  padding: 14px 16px;
+  font-size: 15px;
+}

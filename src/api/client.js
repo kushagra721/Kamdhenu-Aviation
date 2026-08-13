@@ -405,6 +405,10 @@ export const kamdhenuApi = {
     // worker's month in full detail.
     monthlyMatrix: (params, opts) => kamdhenuRequest(`/attendance/monthly-matrix${qs(params)}`, opts),
     faces: (params, opts) => kamdhenuRequest(`/attendance/faces${qs(params)}`, opts),
+    // Coordinates → street address, resolved by the SAME geocoder the punch
+    // uses, so the address stamped into the photo is the one that ends up in
+    // the record. A read only; the punch still ignores any address it is sent.
+    geocode: (params, opts) => kamdhenuRequest(`/attendance/geocode${qs(params)}`, opts),
     removeFace: (userId) => kamdhenuRequest(`/attendance/faces/${userId}`, { method: 'DELETE' }),
     mark: (payload) => kamdhenuMultipart('/attendance/mark', payload),
     // The kiosk scan. Sends a face, a position and the photo — no userId and no

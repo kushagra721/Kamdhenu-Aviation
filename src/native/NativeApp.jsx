@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { restoreKamdhenuSession } from '../store/slices/kamdhenuAuthSlice.js';
 import KamdhenuApp from '../kamdhenu/KamdhenuApp.jsx';
+import ForceUpdateGate from './ForceUpdateGate.jsx';
 
 /**
  * Root of the **Kamdhenu Aviation Android/iOS app**.
@@ -38,13 +39,26 @@ export default function NativeApp() {
     };
   }, [dispatch]);
 
+  /*
+   * The update gate wraps BOTH states, including the session check — an app
+   * too old to run should not be reaching the API at all, and a forced update
+   * that only appeared after login would let an unsupported build sign people
+   * in first. It renders nothing until its own check returns, so the launch is
+   * never delayed by it.
+   */
   if (!entryPath) {
     return (
-      <div className="screen-center">
-        <span className="spinner" />
-      </div>
+      <ForceUpdateGate>
+        <div className="screen-center">
+          <span className="spinner" />
+        </div>
+      </ForceUpdateGate>
     );
   }
 
-  return <KamdhenuApp nativeEntryPath={entryPath} />;
+  return (
+    <ForceUpdateGate>
+      <KamdhenuApp nativeEntryPath={entryPath} />
+    </ForceUpdateGate>
+  );
 }
