@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useKerpIsMobile } from './KamdhenuDataTable.jsx';
+// The SHELL breakpoint (900). The caller's own button row carries
+// `hide-on-mobile`, which is declared inside the 900 block — so keyed off 720
+// a detail page had no Edit or Delete anywhere between 721px and 900px.
+import { useKerpIsShellMobile } from './KamdhenuDataTable.jsx';
 
 /**
  * Publishes a detail page's actions (Edit, Delete, Print…) into the shared
@@ -15,7 +18,7 @@ import { useKerpIsMobile } from './KamdhenuDataTable.jsx';
  * normal `hide-on-mobile` button row for desktop.
  */
 export default function KamdhenuPageActions({ children }) {
-  const isMobile = useKerpIsMobile();
+  const isMobile = useKerpIsShellMobile();
   const [host, setHost] = useState(null);
 
   // The slot belongs to the layout, which mounts first, but the node only

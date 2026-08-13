@@ -11570,6 +11570,9 @@ a.btn {
   display: flex; align-items: center; gap: 12px; width: 100%;
   padding: 13px 16px; background: none; border: 0; cursor: pointer;
   font: inherit; color: inherit; text-align: left;
+  /* The external company links render as <a>, which would otherwise underline
+     and take the link colour — they must sit flush with the button rows. */
+  text-decoration: none;
   /* 48px+ tall by construction — a comfortable touch target. */
   transition: background .15s ease;
 }

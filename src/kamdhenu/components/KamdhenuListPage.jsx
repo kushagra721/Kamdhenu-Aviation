@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { useKerpIsMobile } from './KamdhenuDataTable.jsx';
+// The SHELL breakpoint (900), not the content one (720): every rule that hides
+// `.kerp-actions`, `.kerp-listbar__search` and `.kerp-list-toolbar`, and every
+// rule that styles `.kerp-hdr-btn`, is written at 900. Keyed off 720 this row
+// vanished on tablets with nothing taking its place.
+import { useKerpIsShellMobile } from './KamdhenuDataTable.jsx';
 import KamdhenuHeaderActions from './KamdhenuHeaderActions.jsx';
 import KamdhenuFilterDrawer from './KamdhenuFilterDrawer.jsx';
 import KamdhenuExportButtons from './KamdhenuExportButtons.jsx';
@@ -77,7 +81,7 @@ export default function KamdhenuListPage({
   afterFilters, // e.g. an alert banner that belongs under the filters
   children, // the table itself
 }) {
-  const isMobile = useKerpIsMobile();
+  const isMobile = useKerpIsShellMobile();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const hasToolbar = Boolean(create || importAction || deleteAction || exportConfig || filters);
   const { page: curPage, totalPages = 1, onPageChange } = pagination || {};

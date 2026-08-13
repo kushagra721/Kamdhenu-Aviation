@@ -6,6 +6,7 @@ import Link from '@mui/material/Link';
 import AviationLogo from './AviationLogo';
 import { scrollToSection, BRAND } from './aviationShared';
 import KamdhenuFooter from '../kamdhenu/components/KamdhenuFooter.jsx';
+import { COMPANY_LINKS } from '../kamdhenu/kamdhenuLinks.js';
 
 const PRODUCTS = [
   'Tow Tractors',
@@ -228,16 +229,20 @@ export default function AviationFooter() {
           <Typography sx={{ fontSize: 13.5, color: 'rgba(255,255,255,0.55)' }}>
             © {year} Kamdhenu Aviation. All rights reserved. Managed by Kamdhenu Paints.
           </Typography>
-          <Box sx={{ display: 'flex', gap: 3 }}>
-            {['Privacy Policy', 'Terms of Use'].map((t) => (
+          {/* Real destinations on kamdhenupaints.com. These used to be two
+              labels that scrolled to the contact section — a Privacy Policy
+              link that shows you a phone number is worse than none, and the
+              Play listing points at the same URLs. */}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+            {COMPANY_LINKS.map((l) => (
               <Link
-                key={t}
-                component="button"
-                type="button"
-                onClick={() => scrollToSection('contact')}
+                key={l.key}
+                href={l.url}
+                target="_blank"
+                rel="noopener noreferrer"
                 sx={{ ...linkSx, fontSize: 13.5, py: 0, '&:hover': { color: BRAND.accent, transform: 'none' } }}
               >
-                {t}
+                {l.label}
               </Link>
             ))}
           </Box>

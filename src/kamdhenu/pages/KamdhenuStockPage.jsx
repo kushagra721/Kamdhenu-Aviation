@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
-import { useKerpIsMobile } from '../components/KamdhenuDataTable.jsx';
+import { useKerpIsMobile, useKerpIsShellMobile } from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 
@@ -27,7 +27,12 @@ const EXPORT_COLUMNS = [
 export default function KamdhenuStockPage() {
   const navigate = useNavigate();
   const toast = useKamdhenuToast();
+  // Two breakpoints, two questions: `isMobile` (720) decides table-vs-cards,
+  // `shellMobile` (900) decides whether the shared header is carrying search —
+  // this page hand-rolls both, so keying them off one hook put a second search
+  // field on screen beside the header's icon on a tablet.
   const isMobile = useKerpIsMobile();
+  const shellMobile = useKerpIsShellMobile();
   const admin = useSelector(selectKamdhenuAdmin);
   const isStaff = admin?.role && admin.role !== 'ADMIN';
 
@@ -115,7 +120,7 @@ export default function KamdhenuStockPage() {
       </div>
       {/* Desktop keeps its inline Search field; on mobile the header's search
           icon drives the same `search` state, so this row is redundant there. */}
-      {!isMobile && (
+      {!shellMobile && (
         <div className="field">
           <label className="field__label">Search</label>
           <input

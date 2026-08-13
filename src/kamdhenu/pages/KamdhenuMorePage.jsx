@@ -6,6 +6,7 @@ import {
   selectKamdhenuRole,
 } from '../../store/slices/kamdhenuAuthSlice.js';
 import { navForRole } from '../kamdhenuNav.js';
+import { COMPANY_LINKS } from '../kamdhenuLinks.js';
 import {
   UserIcon,
   SettingsIcon,
@@ -13,8 +14,22 @@ import {
   InfoIcon,
   LogoutIcon,
   ChevronRightIcon,
+  ExternalLinkIcon,
+  ShieldIcon,
+  FileIcon,
+  MailIcon,
+  BuildingIcon,
   ListIcon,
 } from '../../components/icons.jsx';
+
+/** Icon per company link, keyed off `kamdhenuLinks.js` so adding a link there
+ *  degrades to the generic list icon rather than crashing. */
+const COMPANY_ICON = {
+  privacy: ShieldIcon,
+  terms: FileIcon,
+  contact: MailIcon,
+  about: BuildingIcon,
+};
 
 /** Reachable from the bottom bar itself — listing them again would be noise. */
 const IN_BOTTOM_BAR = new Set([
@@ -27,15 +42,33 @@ const IN_BOTTOM_BAR = new Set([
  *  appearing twice — once from the nav list, once under Account. */
 const OWNED_BY_ANOTHER_SECTION = new Set(['/kamdhenu/settings']);
 
-function MoreRow({ Icon, label, hint, onClick, danger }) {
-  return (
-    <button type="button" className={`kerp-more__row ${danger ? 'kerp-more__row--danger' : ''}`} onClick={onClick}>
+/**
+ * One row. Given `href` it renders an anchor instead of a button and trails an
+ * external-link glyph rather than the chevron — a chevron promises another
+ * screen inside the app, and these hand you to the browser.
+ */
+function MoreRow({ Icon, label, hint, onClick, href, danger }) {
+  const body = (
+    <>
       <span className="kerp-more__icon">{Icon ? <Icon size={17} /> : null}</span>
       <span className="kerp-more__text">
         <span className="kerp-more__label">{label}</span>
         {hint && <span className="kerp-more__hint">{hint}</span>}
       </span>
-      {!danger && <ChevronRightIcon size={16} />}
+      {href ? <ExternalLinkIcon size={15} /> : !danger && <ChevronRightIcon size={16} />}
+    </>
+  );
+
+  if (href) {
+    return (
+      <a className="kerp-more__row" href={href} target="_blank" rel="noopener noreferrer">
+        {body}
+      </a>
+    );
+  }
+  return (
+    <button type="button" className={`kerp-more__row ${danger ? 'kerp-more__row--danger' : ''}`} onClick={onClick}>
+      {body}
     </button>
   );
 }
@@ -122,7 +155,16 @@ export default function KamdhenuMorePage() {
       <section className="panel kerp-more__group">
         <h2 className="kerp-more__title">Support</h2>
         <MoreRow Icon={HelpIcon} label="Help & Support" onClick={() => navigate('/kamdhenu/more/help')} />
-        <MoreRow Icon={InfoIcon} label="About" onClick={() => navigate('/kamdhenu/more/about')} />
+        {/* This "About" is about the APP (version, build). The company's own
+            About page is an external link in the Legal & Company section. */}
+        <MoreRow Icon={InfoIcon} label="About this app" onClick={() => navigate('/kamdhenu/more/about')} />
+      </section>
+
+      <section className="panel kerp-more__group">
+        <h2 className="kerp-more__title">Legal &amp; Company</h2>
+        {COMPANY_LINKS.map((l) => (
+          <MoreRow key={l.key} Icon={COMPANY_ICON[l.key] || ListIcon} label={l.label} href={l.url} />
+        ))}
       </section>
 
       <section className="panel kerp-more__group">

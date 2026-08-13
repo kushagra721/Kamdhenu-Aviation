@@ -1,19 +1,47 @@
 import { useEffect, useState } from 'react';
 
 const SKELETON_ROWS = 5;
-const MOBILE_QUERY = '(max-width: 720px)';
+
+/**
+ * THE PORTAL HAS TWO BREAKPOINTS AND THEY ARE NOT INTERCHANGEABLE.
+ *
+ *   900px — the SHELL: sidebar becomes the bottom bar, the desktop action row
+ *           is hidden and its controls move to the header and the FAB.
+ *   720px — the CONTENT: tables become stacked cards.
+ *
+ * A JS decision must key off the same one its CSS does. `useKerpIsMobile` (720)
+ * was driving the shell chrome in `KamdhenuListPage` and `KamdhenuPageActions`
+ * while every rule that hides that chrome is written at 900 — so between 721px
+ * and 900px, which is exactly a tablet, NEITHER side rendered: no create button
+ * and no FAB, no search, no filter, import, export or delete, and no Edit or
+ * Delete on a detail page. Reported as "the camera icon is missing on tablet".
+ */
+const CONTENT_QUERY = '(max-width: 720px)';
+const SHELL_QUERY = '(max-width: 900px)';
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mql = window.matchMedia(query);
+    const onChange = (e) => setMatches(e.matches);
+    setMatches(mql.matches); // the query can change between render and effect
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, [query]);
+  return matches;
+}
 
 /** True below 720px — the ERP lists swap their tables for stacked cards there.
  *  Exported for pages (e.g. Stock) that render their own tables. */
 export function useKerpIsMobile() {
-  const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
-  useEffect(() => {
-    const mql = window.matchMedia(MOBILE_QUERY);
-    const onChange = (e) => setMobile(e.matches);
-    mql.addEventListener('change', onChange);
-    return () => mql.removeEventListener('change', onChange);
-  }, []);
-  return mobile;
+  return useMediaQuery(CONTENT_QUERY);
+}
+
+/** True below 900px — the shell is in its mobile arrangement, so page chrome
+ *  (create/FAB, search, filter, import, export, delete, detail-page actions)
+ *  belongs in the header and the FAB rather than the desktop action row. */
+export function useKerpIsShellMobile() {
+  return useMediaQuery(SHELL_QUERY);
 }
 
 /**
