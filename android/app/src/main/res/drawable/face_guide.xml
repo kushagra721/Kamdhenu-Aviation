@@ -1,9 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The alignment guide: an outline only, so it frames the face without
-     covering any of it. Purple to match the app's brand and the reference. -->
+<!--
+  The alignment guide, NOT ALIGNED YET.
+
+  An OVAL rather than a rectangle: a rectangle invites people to fill the
+  corners, which means leaning in until the face is cropped. An oval is the
+  shape of a head, so "fill it" and "hold your face at the right distance" are
+  the same instruction — the convention every KYC flow uses, for that reason.
+
+  Outline only, so it frames the face without covering any of it. Amber while
+  something is still wrong; `face_guide_ok` is the green twin, swapped in the
+  instant every condition holds. Both must keep the SAME stroke width and shape
+  or the guide appears to jump as it changes state.
+-->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <stroke android:width="3dp" android:color="#7C3AED" />
-    <corners android:radius="10dp" />
+    android:shape="oval">
+    <stroke android:width="4dp" android:color="#F59E0B" />
     <solid android:color="#00000000" />
 </shape>

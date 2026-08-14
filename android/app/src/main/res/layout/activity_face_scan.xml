@@ -19,11 +19,22 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- The alignment guide. Sized in dp rather than a percentage so it stays
-         the same physical size across screen densities. -->
+    <!--
+      The alignment guide — an OVAL the worker fills with their face, and the
+      one piece of feedback that works at arm's length: it turns green the
+      moment every condition of the gate holds.
+
+      STATIC, not a box that chases the face. A tracking box looks impressive
+      and tells the user nothing they can act on; a fixed target plus a hint
+      line ("Move closer", "Look straight at the camera") does.
+
+      Sized in dp rather than a percentage so it stays the same physical size
+      across screen densities. Taller than it is wide, because a head is.
+    -->
     <View
-        android:layout_width="200dp"
-        android:layout_height="260dp"
+        android:id="@+id/guide"
+        android:layout_width="230dp"
+        android:layout_height="300dp"
         android:layout_gravity="center"
         android:background="@drawable/face_guide" />
 
@@ -67,22 +78,63 @@
                 android:contentDescription="Close the scanner"
                 android:text="✕" />
         </FrameLayout>
+
+        <!-- What to DO, under what is happening. Set from the activity because
+             enrolment asks for more than a punch does. -->
+        <TextView
+            android:id="@+id/subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="14dp"
+            android:gravity="center"
+            android:textColor="#C7D2FE"
+            android:textSize="13sp"
+            android:text="Line your face up inside the oval" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/hint"
-        android:layout_width="wrap_content"
+    <!--
+      The hint and the hold bar travel together: the hint names the ONE thing to
+      fix, the bar shows the hold accumulating once nothing is wrong.
+
+      Without the bar the last half-second reads as the app having stopped —
+      the face is lined up, the oval is green, and nothing appears to happen.
+    -->
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="72dp"
-        android:paddingStart="22dp"
-        android:paddingEnd="22dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="12dp"
-        android:background="@drawable/hint_pill"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:text="Look at the camera" />
+        android:layout_marginBottom="64dp"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <TextView
+            android:id="@+id/hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
+            android:background="@drawable/hint_pill"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:text="Look at the camera" />
+
+        <!-- Horizontal determinate bar: its max is the frame target, which the
+             activity sets, because enrolment holds for twice as long. -->
+        <ProgressBar
+            android:id="@+id/hold"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="180dp"
+            android:layout_height="6dp"
+            android:layout_marginTop="14dp"
+            android:progressTint="#10B981"
+            android:progressBackgroundTint="#55FFFFFF"
+            android:max="8"
+            android:progress="0" />
+    </LinearLayout>
 
     <!-- Shown for a beat once the capture succeeds, so the scan does not just
          vanish while the result screen behind it loads. -->

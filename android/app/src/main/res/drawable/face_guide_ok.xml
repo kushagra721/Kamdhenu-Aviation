@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The alignment guide, ALIGNED — every condition of the gate holds and the hold
+  is counting up towards the capture.
+
+  Green is the whole feedback loop: a worker at arm's length cannot read a hint
+  line, but they can see the ring change colour, and that is what tells them to
+  stop moving. Same shape and stroke width as `face_guide`, so swapping between
+  them changes only the colour and the guide does not appear to jump.
+
+  The faint fill is deliberate: at a glance, colour alone on a thin outline is
+  easy to miss against a bright background.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <stroke android:width="4dp" android:color="#10B981" />
+    <solid android:color="#1A10B981" />
+</shape>

@@ -108,6 +108,17 @@ public class FaceScanActivity extends AppCompatActivity {
     public static final String EXTRA_LNG = "lng";
 
     /**
+     * ENROLMENT MODE. Same gate, tightened.
+     *
+     * A bad probe costs one retry. A bad ENROLMENT costs every future match for
+     * that worker, silently, and reads to them as "the app never recognises me"
+     * — which is exactly the complaint this whole change exists to answer. So
+     * registration holds the face for longer, demands it be larger and better
+     * centred, and refuses a blurrier still.
+     */
+    public static final String EXTRA_STRICT = "strict";
+
+    /**
      * Longest edge of the stored photo.
      *
      * The capture is evidence of who stood at the camera, not a portrait — 1080
@@ -122,31 +133,152 @@ public class FaceScanActivity extends AppCompatActivity {
 
     private static final int PERMISSION_REQUEST = 4711;
 
-    /**
-     * How many consecutive analysis frames must show one well-framed face
-     * before the still is taken.
+    /*
+     * ========================================================================
+     *  THE ALIGNMENT GATE
+     * ========================================================================
      *
-     * Not a nicety: a single good frame is regularly a blur or a face halfway
-     * out of shot, and firing on it produces a capture that fails to match and
-     * reads to the worker as "it doesn't recognise me". Three frames at ~15fps
-     * is a fifth of a second — long enough to mean "held still", short enough
-     * that nobody notices waiting.
+     * Every condition below has to hold, on consecutive frames, before a still
+     * is taken. This is the KYC-style "hold your face in the oval" check, and
+     * it exists because of a specific field failure: workers could not mark
+     * attendance, and the cause was not the matching threshold — it was that
+     * enrolments and probes were being captured at whatever distance, angle and
+     * light the person happened to be standing in. A vector from a small,
+     * tilted, dim, half-turned face does not describe that person, and no
+     * threshold recovers it.
+     *
+     * THE GATE IS THE FIX. The looser server threshold is the other half, and
+     * would be dangerous without this one.
+     *
+     * Each check reports its own hint, because "not recognised" tells somebody
+     * nothing they can act on while "look straight at the camera" does.
      */
-    private static final int STABLE_FRAMES = 3;
 
     /**
-     * The face must occupy at least this fraction of the frame's width.
+     * How many consecutive GOOD frames before the still is taken.
      *
-     * A distant face gives the model a handful of pixels to work with and
-     * produces a vector that matches nobody. Rejecting it early is what turns
-     * "it doesn't work" into "move closer", which the on-screen hint says.
+     * A single good frame is regularly a blur or a face halfway out of shot.
+     * At ~15fps, 8 frames is a little over half a second of genuinely holding
+     * still — long enough to mean it, short enough not to feel like a wait.
+     * Enrolment holds for twice that.
      */
-    private static final float MIN_FACE_WIDTH_RATIO = 0.22f;
+    private static final int STABLE_FRAMES = 8;
+    private static final int STABLE_FRAMES_STRICT = 16;
+
+    /**
+     * The face must occupy at least this fraction of the frame's width…
+     *
+     * A distant face gives the model a handful of pixels and produces a vector
+     * that matches nobody. Raised from 0.22 — that let people scan from an
+     * arm's length away, which is most of where the poor captures came from.
+     */
+    private static final float MIN_FACE_WIDTH_RATIO = 0.34f;
+    private static final float MIN_FACE_WIDTH_RATIO_STRICT = 0.40f;
+
+    /**
+     * …and NOT MORE than this.
+     *
+     * There was no upper bound before. A face pressed against the lens is
+     * cropped at the edges, distorted by the wide-angle front camera, and often
+     * out of its focus range — all of which move the embedding away from a
+     * normal capture of the same person.
+     */
+    private static final float MAX_FACE_WIDTH_RATIO = 0.82f;
+
+    /**
+     * How far the face's centre may sit from the frame's, as a fraction of the
+     * frame. This is what makes the on-screen oval mean something: without it
+     * the guide is decoration and a face in the corner passes.
+     */
+    private static final float MAX_CENTRE_OFFSET = 0.16f;
+    private static final float MAX_CENTRE_OFFSET_STRICT = 0.12f;
+
+    /**
+     * HEAD POSE, in degrees. Yaw is turning left/right, pitch is nodding, roll
+     * is tilting the head towards a shoulder.
+     *
+     * The single biggest quality lever after size. FaceNet is trained on
+     * roughly frontal faces; a 30° turn moves the embedding about as far as a
+     * different person does, which is precisely the "registered at a bad angle"
+     * problem reported. ML Kit gives these free with detection.
+     */
+    private static final float MAX_YAW = 14f;
+    private static final float MAX_PITCH = 14f;
+    private static final float MAX_ROLL = 12f;
+    private static final float MAX_YAW_STRICT = 10f;
+    private static final float MAX_PITCH_STRICT = 10f;
+    private static final float MAX_ROLL_STRICT = 8f;
+
+    /**
+     * EYES OPEN, as ML Kit's probability. Needs classification enabled on the
+     * detector (see `FaceScannerPlugin.detector`).
+     *
+     * Half-closed eyes are a real and common source of a poor enrolment — the
+     * capture lands on a blink — and it is the one KYC instruction everybody
+     * already understands.
+     */
+    private static final float MIN_EYE_OPEN = 0.4f;
+
+    /**
+     * Mean luminance of the analysis frame, 0–255.
+     *
+     * Computed from the Y plane, which YUV_420_888 hands over directly, so this
+     * costs a sampled read and no colour conversion. Too dark is the most
+     * common site condition; too bright is a face against a window, which
+     * silhouettes it.
+     */
+    private static final int MIN_BRIGHTNESS = 55;
+    private static final int MAX_BRIGHTNESS = 235;
+
+    /**
+     * How far the face may move between consecutive frames, as a fraction of
+     * the frame width, and still count as "held still".
+     *
+     * Without it, somebody walking slowly past the camera satisfies every other
+     * condition frame after frame and gets captured mid-stride, motion-blurred.
+     */
+    private static final float MAX_DRIFT = 0.06f;
+
+    /**
+     * Sharpness floor for the CAPTURED STILL — variance of a Laplacian-style
+     * neighbour difference over the face crop.
+     *
+     * Checked on the still rather than per frame because it is the still that
+     * becomes the embedding, and because doing it once is affordable where
+     * doing it 15 times a second is not. A blurred crop produces a vector that
+     * matches nobody, and until now nothing stopped one being stored.
+     */
+    private static final double MIN_SHARPNESS = 22.0;
+    private static final double MIN_SHARPNESS_STRICT = 40.0;
 
     private PreviewView previewView;
     private TextView hintView;
     private View successPanel;
     private TextView successText;
+    /** The oval the worker lines up with. Its tint IS the feedback — grey while
+     *  something is wrong, green once every condition holds. */
+    private View guideView;
+    /** Fills as the hold accumulates, so a half-second wait reads as progress
+     *  rather than as the app having stopped. */
+    private android.widget.ProgressBar holdBar;
+
+    /** Enrolment tightens every limit — see EXTRA_STRICT. */
+    private boolean strict = false;
+    private int stableTarget = STABLE_FRAMES;
+    private float minWidthRatio = MIN_FACE_WIDTH_RATIO;
+    private float maxCentreOffset = MAX_CENTRE_OFFSET;
+    private float maxYaw = MAX_YAW;
+    private float maxPitch = MAX_PITCH;
+    private float maxRoll = MAX_ROLL;
+    private double minSharpness = MIN_SHARPNESS;
+
+    /** Where the face sat on the previous good frame, as a fraction of the
+     *  frame, for the drift check. NaN until the first one. */
+    private float lastCx = Float.NaN;
+    private float lastCy = Float.NaN;
+    /** Mean luminance of the newest analysis frame, written on the analysis
+     *  thread just before detection and read by the gate on the same thread. */
+    private int frameBrightness = -1;
 
     private ExecutorService analysisExecutor;
     private ImageCapture imageCapture;
@@ -183,9 +315,26 @@ public class FaceScanActivity extends AppCompatActivity {
         hintView = findViewById(R.id.hint);
         successPanel = findViewById(R.id.success_panel);
         successText = findViewById(R.id.success_text);
+        guideView = findViewById(R.id.guide);
+        holdBar = findViewById(R.id.hold);
+
+        strict = getIntent().getBooleanExtra(EXTRA_STRICT, false);
+        if (strict) {
+            stableTarget = STABLE_FRAMES_STRICT;
+            minWidthRatio = MIN_FACE_WIDTH_RATIO_STRICT;
+            maxCentreOffset = MAX_CENTRE_OFFSET_STRICT;
+            maxYaw = MAX_YAW_STRICT;
+            maxPitch = MAX_PITCH_STRICT;
+            maxRoll = MAX_ROLL_STRICT;
+            minSharpness = MIN_SHARPNESS_STRICT;
+        }
+        holdBar.setMax(stableTarget);
 
         String title = getIntent().getStringExtra(EXTRA_TITLE);
         ((TextView) findViewById(R.id.banner)).setText(title == null ? "Mark Your Attendance" : title);
+        ((TextView) findViewById(R.id.subtitle)).setText(strict
+                ? "Fill the oval with your face and look straight ahead"
+                : "Line your face up inside the oval");
 
         findViewById(R.id.close).setOnClickListener(v -> cancel());
 
@@ -349,48 +498,192 @@ public class FaceScanActivity extends AppCompatActivity {
             return;
         }
 
+        // Brightness comes from the Y (luma) plane, which YUV_420_888 hands over
+        // directly — no colour conversion, and a sampled read rather than every
+        // pixel. Taken before detection so the gate below has it either way.
+        frameBrightness = meanLuma(media);
+
         InputImage input = InputImage.fromMediaImage(media, proxy.getImageInfo().getRotationDegrees());
-        final int frameWidth = proxy.getImageInfo().getRotationDegrees() % 180 == 0 ? proxy.getWidth() : proxy.getHeight();
+        final boolean swapped = proxy.getImageInfo().getRotationDegrees() % 180 != 0;
+        final int frameWidth = swapped ? proxy.getHeight() : proxy.getWidth();
+        final int frameHeight = swapped ? proxy.getWidth() : proxy.getHeight();
 
         FaceScannerPlugin.detector().process(input)
                 .addOnSuccessListener(faces -> {
-                    handleFaces(faces, frameWidth);
+                    handleFaces(faces, frameWidth, frameHeight);
                     proxy.close();
                 })
                 .addOnFailureListener(e -> proxy.close());
     }
 
-    private void handleFaces(List<Face> faces, int frameWidth) {
+    /**
+     * Mean luminance, 0–255, sampled from the Y plane.
+     *
+     * Every 16th byte on every 4th row: at 640×480 that is a few hundred reads
+     * per frame instead of 300,000, and the answer is identical to two decimal
+     * places for a measure whose thresholds are tens of units apart.
+     */
+    private static int meanLuma(android.media.Image image) {
+        try {
+            android.media.Image.Plane plane = image.getPlanes()[0];
+            ByteBuffer buffer = plane.getBuffer();
+            int rowStride = plane.getRowStride();
+            int height = image.getHeight();
+            long total = 0;
+            int count = 0;
+            for (int row = 0; row < height; row += 4) {
+                int base = row * rowStride;
+                for (int col = 0; col < rowStride; col += 16) {
+                    int index = base + col;
+                    if (index >= buffer.limit()) break;
+                    total += buffer.get(index) & 0xFF;
+                    count++;
+                }
+            }
+            return count == 0 ? -1 : (int) (total / count);
+        } catch (Exception e) {
+            // Unknown format or a plane that moved — brightness is one signal of
+            // several, so an unavailable reading must not block the scan.
+            return -1;
+        }
+    }
+
+    /**
+     * THE GATE. Runs on the analysis thread, once per frame.
+     *
+     * Ordered so the hint names the thing the person should fix FIRST: there is
+     * no point saying "look straight ahead" to somebody who is out of frame.
+     * Any failure resets the hold to zero — the conditions must hold together,
+     * not one after another.
+     */
+    private void handleFaces(List<Face> faces, int frameWidth, int frameHeight) {
         if (capturing.get()) return;
 
         if (faces.isEmpty()) {
-            stableFrames = 0;
-            setHint("Look at the camera");
+            reject("Look at the camera");
             return;
         }
         if (faces.size() > 1) {
             // Identifying the wrong person is worse than asking for another go.
-            stableFrames = 0;
-            setHint("Only one person in the frame");
+            reject("Only one person in the frame");
             return;
         }
 
-        float ratio = frameWidth <= 0 ? 0f : (float) faces.get(0).getBoundingBox().width() / frameWidth;
-        if (ratio < MIN_FACE_WIDTH_RATIO) {
-            stableFrames = 0;
-            setHint("Move a little closer");
+        // Light first: in the dark, ML Kit's box and angles are unreliable, so
+        // every check after this would be measuring noise.
+        if (frameBrightness >= 0 && frameBrightness < MIN_BRIGHTNESS) {
+            reject("Too dark — move into better light");
             return;
         }
+        if (frameBrightness > MAX_BRIGHTNESS) {
+            reject("Too bright — move out of direct light");
+            return;
+        }
+
+        Face face = faces.get(0);
+        android.graphics.Rect box = face.getBoundingBox();
+        if (frameWidth <= 0 || frameHeight <= 0) {
+            reject("Look at the camera");
+            return;
+        }
+
+        // Fully inside the frame. A face clipped by an edge produces a crop with
+        // a chunk missing, which the model reads as a different shape of head.
+        if (box.left < 0 || box.top < 0 || box.right > frameWidth || box.bottom > frameHeight) {
+            reject("Fit your whole face in the frame");
+            return;
+        }
+
+        float ratio = (float) box.width() / frameWidth;
+        if (ratio < minWidthRatio) {
+            reject("Move closer");
+            return;
+        }
+        if (ratio > MAX_FACE_WIDTH_RATIO) {
+            reject("Move back a little");
+            return;
+        }
+
+        float cx = box.exactCenterX() / frameWidth;
+        float cy = box.exactCenterY() / frameHeight;
+        if (Math.abs(cx - 0.5f) > maxCentreOffset || Math.abs(cy - 0.5f) > maxCentreOffset) {
+            reject("Centre your face in the oval");
+            return;
+        }
+
+        /*
+         * HEAD POSE. ML Kit returns these with plain detection — no landmark or
+         * contour mode needed — and they are the single biggest quality lever
+         * after face size. A turned head moves the embedding roughly as far as a
+         * different person does, which is exactly the "registered at a bad
+         * angle" complaint this is answering.
+         */
+        float yaw = Math.abs(face.getHeadEulerAngleY());
+        float pitch = Math.abs(face.getHeadEulerAngleX());
+        float roll = Math.abs(face.getHeadEulerAngleZ());
+        if (yaw > maxYaw) {
+            reject("Look straight at the camera");
+            return;
+        }
+        if (pitch > maxPitch) {
+            reject("Keep your chin level");
+            return;
+        }
+        if (roll > maxRoll) {
+            reject("Hold your head upright");
+            return;
+        }
+
+        /*
+         * EYES. Null when classification is off or the model is unsure — treated
+         * as "cannot tell", never as "closed", so a device whose detector does
+         * not report it is not locked out of attendance entirely.
+         */
+        Float left = face.getLeftEyeOpenProbability();
+        Float right = face.getRightEyeOpenProbability();
+        if (left != null && right != null && (left < MIN_EYE_OPEN || right < MIN_EYE_OPEN)) {
+            reject("Open your eyes and look at the camera");
+            return;
+        }
+
+        // Held still: somebody walking slowly past satisfies everything above,
+        // frame after frame, and gets captured mid-stride and motion-blurred.
+        if (!Float.isNaN(lastCx) && (Math.abs(cx - lastCx) > MAX_DRIFT || Math.abs(cy - lastCy) > MAX_DRIFT)) {
+            lastCx = cx;
+            lastCy = cy;
+            reject("Hold still");
+            return;
+        }
+        lastCx = cx;
+        lastCy = cy;
 
         stableFrames++;
-        setHint("Hold still…");
-        if (stableFrames >= STABLE_FRAMES && capturing.compareAndSet(false, true)) {
+        setState("Hold still — scanning…", true, stableFrames);
+        if (stableFrames >= stableTarget && capturing.compareAndSet(false, true)) {
             runOnUiThread(this::takeStill);
         }
     }
 
+    /** One condition failed: say which, drop the hold, and un-green the oval. */
+    private void reject(String hint) {
+        stableFrames = 0;
+        setState(hint, false, 0);
+    }
+
     private void setHint(String text) {
         runOnUiThread(() -> hintView.setText(text));
+    }
+
+    /**
+     * The whole on-screen state in one call, so the oval's colour, the hint and
+     * the progress bar can never disagree about whether the face is lined up.
+     */
+    private void setState(String hint, boolean aligned, int progress) {
+        runOnUiThread(() -> {
+            hintView.setText(hint);
+            guideView.setBackgroundResource(aligned ? R.drawable.face_guide_ok : R.drawable.face_guide);
+            holdBar.setProgress(progress);
+        });
     }
 
     /**
@@ -414,7 +707,7 @@ public class FaceScanActivity extends AppCompatActivity {
             @Override
             public void onError(@NonNull ImageCaptureException e) {
                 capturing.set(false);
-                stableFrames = 0;
+                resetHold();
                 setHint("Could not take the photo. Try again.");
             }
         });
@@ -433,6 +726,28 @@ public class FaceScanActivity extends AppCompatActivity {
                 Matrix m = new Matrix();
                 m.postRotate(rotation);
                 bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), m, true);
+            }
+
+            /*
+             * SHARPNESS, ON THE STILL, BEFORE ANYTHING IS STORED.
+             *
+             * The alignment gate runs on 640×480 analysis frames, which cannot
+             * tell a crisp capture from a soft one — and the capture is what
+             * becomes the embedding. A blurred crop produces a vector that
+             * matches nobody, and until now nothing stopped one being written
+             * to a worker's record as their enrolment.
+             *
+             * Recoverable, so the scanner keeps running: the person is still
+             * standing there and the next frame is usually fine.
+             */
+            double sharpness = FaceScannerPlugin.faceSharpness(bitmap);
+            if (sharpness >= 0 && sharpness < minSharpness) {
+                capturing.set(false);
+                resetHold();
+                setHint(strict
+                        ? "Too blurry to register — hold the phone steady"
+                        : "Too blurry — hold the phone steady");
+                return;
             }
 
             // Embed FIRST, at full resolution — the crop the model sees should
@@ -468,11 +783,29 @@ public class FaceScanActivity extends AppCompatActivity {
              * throwing the worker back to the previous screen.
              */
             capturing.set(false);
-            stableFrames = 0;
+            resetHold();
             setHint(e.getMessage());
         } catch (Exception e) {
             failWith("The face could not be scanned: " + e.getMessage());
         }
+    }
+
+    /**
+     * Back to zero after a rejected capture.
+     *
+     * `lastCx/lastCy` go with it: the drift check compares against the previous
+     * GOOD frame, and a stale one from before a several-hundred-millisecond
+     * capture would read as a jump and reject the first frame of the retry for
+     * no reason.
+     */
+    private void resetHold() {
+        stableFrames = 0;
+        lastCx = Float.NaN;
+        lastCy = Float.NaN;
+        runOnUiThread(() -> {
+            holdBar.setProgress(0);
+            guideView.setBackgroundResource(R.drawable.face_guide);
+        });
     }
 
     /** A beat of confirmation before leaving, so the scan does not simply

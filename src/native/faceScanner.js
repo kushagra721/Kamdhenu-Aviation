@@ -114,11 +114,22 @@ export const scanFace = async (file) => {
  * model is native. A browser-side detector would produce vectors comparable
  * with nothing already stored.
  */
-export const liveScanFace = async () => {
+export const liveScanFace = async ({ title = 'Mark Your Attendance', strict = false } = {}) => {
   if (!isNativeApp()) {
     throw new Error('Live face scanning is only available in the Kamdhenu Aviation mobile app.');
   }
-  const result = await FaceScanner.liveScan({ title: 'Mark Your Attendance' });
+  /*
+   * `strict` is ENROLMENT. The scanner's alignment gate applies either way —
+   * face centred in the oval, big enough, facing forward, eyes open, lit, held
+   * still, and sharp — but registration tightens every limit and holds for
+   * twice as long.
+   *
+   * The asymmetry is the point: a bad probe costs one retry, whereas a bad
+   * ENROLMENT is stored as the worker's reference vector and quietly breaks
+   * every punch they make from then on. That is the failure this whole gate was
+   * added to answer, and it cannot be fixed later by loosening a threshold.
+   */
+  const result = await FaceScanner.liveScan({ title, strict });
   // A cancel is a normal outcome and must not read as a failure — the callers
   // check for null and simply stop, showing nothing.
   if (!result || result.cancelled) return null;

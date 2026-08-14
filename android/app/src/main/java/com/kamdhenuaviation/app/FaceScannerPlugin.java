@@ -129,7 +129,21 @@ public class FaceScannerPlugin extends Plugin {
                     .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
                     .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_NONE)
                     .setContourMode(FaceDetectorOptions.CONTOUR_MODE_NONE)
-                    .setMinFaceSize(0.20f)
+                    /*
+                     * CLASSIFICATION ON — this is what supplies the eye-open
+                     * probabilities the alignment gate uses.
+                     *
+                     * It is the one option here that costs measurable time per
+                     * frame, and it earns it: a capture that lands on a blink is
+                     * a common cause of a poor enrolment, and "open your eyes"
+                     * is the one instruction everybody already understands. Head
+                     * pose angles need no option at all — plain detection
+                     * returns them.
+                     */
+                    .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+                    // Raised with the gate's own minimum: a face too small to
+                    // pass the gate is not worth detecting on every frame.
+                    .setMinFaceSize(0.30f)
                     .build());
         }
         return fastDetector;
@@ -213,6 +227,10 @@ public class FaceScannerPlugin extends Plugin {
         Intent intent = new Intent(getContext(), FaceScanActivity.class);
         String title = call.getString("title");
         if (title != null) intent.putExtra(FaceScanActivity.EXTRA_TITLE, title);
+        // ENROLMENT asks for `strict`, which tightens every limit in the
+        // alignment gate — a bad enrolment poisons every future match for that
+        // worker, where a bad probe costs one retry. See EXTRA_STRICT.
+        intent.putExtra(FaceScanActivity.EXTRA_STRICT, Boolean.TRUE.equals(call.getBoolean("strict", false)));
         startActivityForResult(call, intent, "liveScanResult");
     }
 
@@ -326,6 +344,72 @@ public class FaceScannerPlugin extends Plugin {
         }
         Bitmap crop = cropTo(bitmap, faces.get(0).getBoundingBox());
         return new float[][]{ embed(crop, context), embed(mirror(crop), context) };
+    }
+
+    /**
+     * How SHARP is the face in this capture? Variance of a Laplacian-style
+     * neighbour difference over the face crop, or -1 when it cannot be measured.
+     *
+     * ============================ WHY THIS EXISTS ==============================
+     *
+     * The alignment gate runs on 640×480 analysis frames. Those can tell you a
+     * face is present, centred and facing forward; they cannot tell a crisp
+     * 12MP still from a soft one. And it is the STILL that becomes the
+     * embedding — a motion-blurred or out-of-focus crop produces a vector that
+     * matches nobody, which is indistinguishable to the worker from "the app
+     * has never recognised me".
+     *
+     * Nothing checked this before, so a blurred capture could be written to a
+     * member's record as their enrolment and quietly break every future punch.
+     *
+     * MEASURED ON THE FACE, NOT THE FRAME. A sharp background behind a soft face
+     * scores well and means nothing; the crop is the only region the model sees.
+     *
+     * Returns -1 rather than throwing when there is no single face — the caller
+     * is about to run the accurate detector anyway and will report that
+     * properly, and a sharpness check must never be the thing that fails a scan
+     * for a reason it cannot explain.
+     */
+    public static double faceSharpness(Bitmap bitmap) {
+        try {
+            List<Face> faces = Tasks.await(accurateDetector().process(InputImage.fromBitmap(bitmap, 0)));
+            if (faces.size() != 1) return -1;
+            Bitmap crop = cropTo(bitmap, faces.get(0).getBoundingBox());
+
+            int width = crop.getWidth();
+            int height = crop.getHeight();
+            int[] pixels = new int[width * height];
+            crop.getPixels(pixels, 0, width, 0, 0, width, height);
+
+            // Luma only: focus is a luminance property, and this halves the work.
+            double sum = 0;
+            double sumSquares = 0;
+            int count = 0;
+            for (int y = 1; y < height - 1; y++) {
+                for (int x = 1; x < width - 1; x++) {
+                    int i = y * width + x;
+                    double centre = luma(pixels[i]);
+                    // The 4-neighbour Laplacian. Flat areas cancel to zero;
+                    // edges do not, so the VARIANCE across the crop is high for
+                    // a sharp face and near zero for a blurred one.
+                    double lap = 4 * centre
+                            - luma(pixels[i - 1]) - luma(pixels[i + 1])
+                            - luma(pixels[i - width]) - luma(pixels[i + width]);
+                    sum += lap;
+                    sumSquares += lap * lap;
+                    count++;
+                }
+            }
+            if (count == 0) return -1;
+            double mean = sum / count;
+            return (sumSquares / count) - (mean * mean);
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static double luma(int pixel) {
+        return 0.299 * ((pixel >> 16) & 0xFF) + 0.587 * ((pixel >> 8) & 0xFF) + 0.114 * (pixel & 0xFF);
     }
 
     /** `JSArray.put(double)` is checked, so this declares rather than swallows —

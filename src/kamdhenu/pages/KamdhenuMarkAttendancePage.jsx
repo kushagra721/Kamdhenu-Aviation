@@ -13,7 +13,7 @@ import KamdhenuMemberPickerModal from '../components/KamdhenuMemberPickerModal.j
 import Modal from '../../components/Modal.jsx';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { scanFace, liveScanFace, base64ToFile } from '../../native/faceScanner.js';
-import { nativePhoto, isCancel } from '../components/kamdhenuCapture.js';
+import { isCancel } from '../components/kamdhenuCapture.js';
 import { currentPosition, formatCoords } from '../../utils/geolocation.js';
 import { primeAudio, playPunchTone, playErrorTone } from '../../utils/feedback.js';
 import { stampPhoto } from '../../utils/stampPhoto.js';
@@ -185,17 +185,41 @@ export default function KamdhenuMarkAttendancePage() {
   /**
    * Mark a punch.
    *
-   * `file` is the captured photo when there is one. On Android it is also what
-   * gets scanned into the descriptor the server verifies; on the web there is
-   * no capture and the punch goes through unverified as SUPERVISOR — which is
-   * exactly the split the product asks for, and the record distinguishes them.
+   * `capture` is what the camera produced, when there was one:
+   *
+   *   { file }                              a plain photo — the WEB path, which
+   *                                         has no face model, so the punch is
+   *                                         logged as SELFIE / SUPERVISOR.
+   *   { file, descriptor, descriptorMirrored }
+   *                                         the ALIGNED SCANNER's output — the
+   *                                         descriptor is already computed, so
+   *                                         nothing here re-scans the image.
+   *
+   * The descriptor arrives ready rather than being derived from `file` because
+   * the scanner embeds the FULL-RESOLUTION still before downscaling it for
+   * upload; re-scanning the uploaded copy would measure a different picture.
+   *
+   * Both mirror orientations go up when they exist — the enrolment and the
+   * probe can come from opposite lenses, and the server takes whichever is
+   * nearer. See `embedSingleFace` on the native side.
    */
-  const mark = async (userId, direction, file) => {
+  const mark = async (userId, direction, capture = null) => {
+    const file = capture?.file || null;
     setBusyId(userId || 'me');
     setError('');
     try {
-      const faceDescriptor = file ? JSON.stringify(await scanFace(file)) : undefined;
-      const res = await kamdhenuApi.attendance.mark({ userId, direction, photo: file || undefined, faceDescriptor });
+      const faceDescriptor = capture?.descriptor
+        ? JSON.stringify(capture.descriptor)
+        : file ? JSON.stringify(await scanFace(file)) : undefined;
+      const res = await kamdhenuApi.attendance.mark({
+        userId,
+        direction,
+        photo: file || undefined,
+        faceDescriptor,
+        faceDescriptorMirrored: capture?.descriptorMirrored
+          ? JSON.stringify(capture.descriptorMirrored)
+          : undefined,
+      });
       setPhoto(null);
       setPicking(false);
       setResult({
@@ -229,10 +253,16 @@ export default function KamdhenuMarkAttendancePage() {
   /**
    * The supervisor's top-right action: pick a member, then punch them.
    *
-   * On Android the SELECTED member's face is captured and scanned before the
-   * request goes out; on the web it goes straight through. Either way the id
-   * sent is the selected member's — the attendance belongs to them, never to
-   * the supervisor holding the phone.
+   * On Android this now opens the SAME ALIGNED SCANNER as the one-tap punch —
+   * it used to open the system camera through `nativePhoto`, which took
+   * whatever was in front of the lens at whatever distance, angle and light.
+   * That is the capture path that produced faces the server could not match,
+   * and it was the last one left unguarded.
+   *
+   * Either way the id sent is the SELECTED member's: the attendance belongs to
+   * them, never to the supervisor holding the phone, and the server verifies
+   * the descriptor against that member specifically (1:1) rather than searching
+   * the roster.
    */
   const markSelected = async (member, direction) => {
     const id = member.userId || member.id;
@@ -242,10 +272,15 @@ export default function KamdhenuMarkAttendancePage() {
     }
     setBusyId(id);
     try {
-      const file = await nativePhoto(true, 'rear');
-      if (!file) { setBusyId(null); return; }
+      const scan = await liveScanFace({ title: `${member.name || 'Mark'} — ${direction}` });
       setBusyId(null);
-      await mark(id, direction, file);
+      // Backing out of the camera is a decision, not a failure.
+      if (!scan) return;
+      await mark(id, direction, {
+        file: base64ToFile(scan.photo),
+        descriptor: scan.descriptor,
+        descriptorMirrored: scan.descriptorMirrored,
+      });
     } catch (err) {
       setBusyId(null);
       if (isCancel(err)) return;
@@ -553,7 +588,7 @@ export default function KamdhenuMarkAttendancePage() {
                     type="button"
                     className="btn"
                     disabled={busyId === 'me' || !photo}
-                    onClick={() => mark(null, next, photo)}
+                    onClick={() => mark(null, next, { file: photo })}
                   >
                     {busyId === 'me' ? <span className="spinner" /> : <><CheckIcon size={15} /> Mark {next}</>}
                   </button>
