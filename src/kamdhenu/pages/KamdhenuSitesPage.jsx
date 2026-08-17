@@ -48,6 +48,11 @@ export default function KamdhenuSitesPage() {
   const [modal, setModal] = useState(null); // null | { site? }
   const [siteName, setSiteName] = useState('');
   const [clientName, setClientName] = useState('');
+  // Held as STRINGS, not numbers: '' is the "no location" the API accepts, and
+  // a number state would turn a half-typed "-" or "28." into NaN as it is being
+  // entered. They are parsed once, at submit.
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [deleting, setDeleting] = useState(null); // site row
@@ -113,6 +118,8 @@ export default function KamdhenuSitesPage() {
   const openAdd = () => {
     setSiteName('');
     setClientName('');
+    setLatitude('');
+    setLongitude('');
     setFormError('');
     setModal({});
   };
@@ -120,6 +127,10 @@ export default function KamdhenuSitesPage() {
   const openEdit = (site) => {
     setSiteName(site.siteName || '');
     setClientName(site.clientName || '');
+    // `?? ''` rather than `|| ''` — a longitude of exactly 0 is a real place
+    // (the prime meridian) and `||` would blank it on every edit.
+    setLatitude(site.latitude ?? '');
+    setLongitude(site.longitude ?? '');
     setFormError('');
     setModal({ site });
   };
@@ -128,11 +139,27 @@ export default function KamdhenuSitesPage() {
     setSaving(true);
     setFormError('');
     try {
+      /*
+       * BOTH COORDINATES OR NEITHER. Half a pair is not a location: the server
+       * would store the one that was filled in while reporting the site as not
+       * geofenced — a row that disagrees with itself. Refusing here says so
+       * while the user is still looking at the two boxes.
+       */
+      const lat = String(latitude).trim();
+      const lng = String(longitude).trim();
+      if (!!lat !== !!lng) {
+        setFormError('Enter both latitude and longitude, or leave both blank.');
+        setSaving(false);
+        return;
+      }
+      // '' is SENT, not omitted: it is what clears a location, and skipping it
+      // would make a site geofenced by mistake impossible to un-geofence.
+      const payload = { siteName, clientName, latitude: lat, longitude: lng };
       if (modal.site) {
-        await kamdhenuApi.sites.update(modal.site.id, { siteName, clientName });
+        await kamdhenuApi.sites.update(modal.site.id, payload);
         toast.success('Site updated');
       } else {
-        await kamdhenuApi.sites.create({ siteName, clientName });
+        await kamdhenuApi.sites.create(payload);
         toast.success('Site created');
       }
       setModal(null);
@@ -284,6 +311,40 @@ export default function KamdhenuSitesPage() {
             placeholder="Who this site is being built for"
           />
         </div>
+
+        {/*
+          WHERE THE SITE IS — optional, and filling it in turns ON a rule, so
+          the hint says what it DOES rather than just naming the field.
+
+          `inputMode="decimal"` rather than `type="number"`: several Android
+          keyboards hide the minus sign on a number input, and southern and
+          western coordinates are negative.
+        */}
+        <div className="kerp-form-row">
+          <div className="field">
+            <label className="field__label">Latitude</label>
+            <input
+              className="input"
+              inputMode="decimal"
+              value={latitude}
+              onChange={(e) => setLatitude(e.target.value)}
+              placeholder="e.g. 29.118259"
+            />
+          </div>
+          <div className="field">
+            <label className="field__label">Longitude</label>
+            <input
+              className="input"
+              inputMode="decimal"
+              value={longitude}
+              onChange={(e) => setLongitude(e.target.value)}
+              placeholder="e.g. 78.275063"
+            />
+          </div>
+        </div>
+        <p className="field__hint">
+          Optional. With both set, attendance can only be marked within 300 m of the site.
+        </p>
       </KamdhenuFormModal>
 
       <KamdhenuResultDialog

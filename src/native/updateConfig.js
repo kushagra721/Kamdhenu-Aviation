@@ -1,8 +1,20 @@
 /**
- * Force-update check.
+ * Force-update checks — TWO of them, and both are kept on purpose.
  *
- * Asks the console which build is current and whether older ones are still
- * allowed to run. Native only — a browser has no installed version to compare
+ *   `checkForcedUpdate()`  the CONSOLE lane. Asks console.erpthemes.com which
+ *                          build is current and whether older ones may still
+ *                          run. Runs at launch, blocks the whole app.
+ *   `checkAttendanceUpdate()`  the API lane. Asks our own backend, which
+ *                          compares against KAMDHENU_GOOGLE_PLAY_VERSIONCODE in
+ *                          `config/database.js`. Runs when attendance is
+ *                          marked, and blocks that action only.
+ *
+ * The second exists because the first is not currently answering for this
+ * package, and it could not simply be repaired and relied upon — an outdated
+ * client writing attendance records is the thing that had to stop. Keeping both
+ * means a build is blocked if EITHER says so, which is the safe direction.
+ *
+ * Native only in both cases: a browser has no installed version to compare
  * against, and no store page to send anyone to.
  *
  * EVERY FAILURE PATH RETURNS `null`, i.e. "no update required". A console
@@ -83,6 +95,55 @@ export const checkForcedUpdate = async () => {
       latestVersionName: body?.latestVersionName || '',
       latestVersionCode: latestCode,
       reason: unsupported ? 'unsupported' : 'force',
+    };
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * THE API LANE — asked before attendance is marked.
+ *
+ * Sends the installed build to our own backend, which compares it against
+ * `KAMDHENU_GOOGLE_PLAY_VERSIONCODE`. Resolves to the same shape
+ * `checkForcedUpdate` returns (so `ForceUpdateDialog` renders either without
+ * caring which lane produced it), or `null` when the build is current.
+ *
+ * `reason: 'attendance'` is what makes the dialog say *why* — "a newer version
+ * is available" is true but unhelpful when the user has just pressed Mark IN
+ * and nothing happened.
+ *
+ * WEB IS ALWAYS NULL. A browser has no installed build to be out of date, and
+ * blocking the desktop ERP because a phone app is behind would be nonsense.
+ *
+ * EVERY FAILURE PATH RETURNS `null`, exactly as the console lane does. A worker
+ * standing on a site with one bar of signal must not be told they cannot clock
+ * in because a version check timed out — that turns our own outage into their
+ * missing day's pay.
+ */
+export const checkAttendanceUpdate = async () => {
+  try {
+    const { isNativeApp } = await import('../utils/native.js');
+    if (!isNativeApp()) return null;
+
+    const app = await currentBuild();
+    if (!app.packageName || !Number.isFinite(app.versionCode)) return null;
+
+    const { kamdhenuApi } = await import('../api/client.js');
+    const res = await kamdhenuApi.app.versionCheck({
+      version: app.versionName,
+      versionCode: app.versionCode,
+    });
+    if (!res?.updateRequired) return null;
+
+    return {
+      packageName: app.packageName,
+      storeUrl: STORE_URL(app.packageName),
+      currentVersionName: app.versionName,
+      currentVersionCode: app.versionCode,
+      latestVersionName: res.latestVersion || '',
+      latestVersionCode: res.latestVersionCode ?? null,
+      reason: 'attendance',
     };
   } catch {
     return null;

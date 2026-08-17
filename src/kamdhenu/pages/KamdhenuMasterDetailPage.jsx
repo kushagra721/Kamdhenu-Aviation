@@ -42,6 +42,22 @@ export const MASTERS = {
     fields: [
       text('siteName', 'Site Name', { required: true }),
       text('clientName', 'Client Name'),
+      /*
+       * OPTIONAL, AND SETTING THEM TURNS ON A RULE. A site with coordinates is
+       * geofenced: attendance may only be marked within 300 m of this point.
+       * Leaving them blank is the normal case and changes nothing, which is why
+       * the hint says what filling them in does rather than just naming the
+       * field.
+       *
+       * `inputMode: 'decimal'` rather than `type: 'number'` — a number input
+       * on Android hides the minus sign on several keyboards, and southern and
+       * western coordinates are negative.
+       */
+      text('latitude', 'Latitude', {
+        inputMode: 'decimal',
+        hint: 'Optional. With both set, attendance can only be marked within 300 m of the site.',
+      }),
+      text('longitude', 'Longitude', { inputMode: 'decimal' }),
     ],
   },
   equipment: {
@@ -328,6 +344,10 @@ export default function KamdhenuMasterDetailPage({ kind }) {
                   <input
                     className="input"
                     type={f.type || 'text'}
+                    // A field may ask for a specific keypad without becoming a
+                    // number input — see the coordinate fields on why that
+                    // distinction matters on Android.
+                    inputMode={f.inputMode}
                     value={form[f.key] ?? ''}
                     placeholder={f.placeholder || ''}
                     onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}

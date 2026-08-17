@@ -14364,6 +14364,21 @@ a.btn {
   color: var(--text-faint);
 }
 
+/* Only rendered when the dialog is dismissable — i.e. when it is blocking ONE
+   action (marking attendance) rather than the whole app at launch. Deliberately
+   quiet: it is the way out, not the thing to do. */
+.kerp-update-gate__dismiss {
+  margin-top: 14px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 6px 10px;
+}
+.kerp-update-gate__dismiss:hover { color: var(--text); }
+
 /* --- Mark IN / Mark OUT chooser (supervisor kiosk) --------------------
    Two equal, full-width targets: this is a decision made at arm's length,
    often one-handed, with somebody already standing in front of the camera. */

@@ -79,3 +79,21 @@ export const currentPosition = ({ timeout = FIX_TIMEOUT_MS } = {}) =>
 /** `28.6139, 77.2090` — the coordinates as a person reads them. */
 export const formatCoords = (lat, lng) =>
   Number.isFinite(lat) && Number.isFinite(lng) ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : null;
+
+/**
+ * A Google Maps DIRECTIONS link to a point.
+ *
+ * Google's documented Universal URL, so one string works everywhere: on
+ * Android with Maps installed, Capacitor's bridge sees a host that is not the
+ * app's own and fires an ACTION_VIEW intent, which Android resolves to the Maps
+ * app; on the web and on a device without Maps it opens maps.google.com. No
+ * plugin, and nothing to special-case per platform.
+ *
+ * Returns null when there is nothing to navigate to, so a caller can withhold
+ * the button rather than offering a link to `undefined,undefined`.
+ */
+export const directionsUrl = (lat, lng) => {
+  if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+};

@@ -79,6 +79,10 @@ export default function KamdhenuPunchResult({
   photoStamped = false,
   actionLabel,
   onAction,
+  /** An action that LEAVES the app — "Directions", opening Google Maps at the
+   *  site. A real anchor rather than `window.open`, for the reason spelled out
+   *  on the same prop in `KamdhenuResultDialog`. Wins over `onAction`. */
+  actionHref,
   onClose,
 }) {
   if (!open) return null;
@@ -140,7 +144,11 @@ export default function KamdhenuPunchResult({
       </div>
 
       <div className="modal__actions">
-        {onAction && actionLabel && (
+        {actionHref && actionLabel ? (
+          <a className="btn btn--ghost" href={actionHref} target="_blank" rel="noopener noreferrer">
+            {actionLabel}
+          </a>
+        ) : onAction && actionLabel && (
           <button type="button" className="btn btn--ghost" onClick={onAction}>
             {actionLabel}
           </button>

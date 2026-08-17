@@ -279,6 +279,16 @@ export const kamdhenuApi = {
 
   // ---- Kamdhenu Construction ERP (routes verified against
   // TaskProApi/src/routes/kamdhenu.routes.js) ----
+  /*
+   * The SECOND force-update lane — our own API, against the two constants in
+   * `config/database.js`. Public (`auth: false`) because a build too old to
+   * work is too old to sign in with, so the check must be answerable before
+   * anybody has a token. See `native/updateConfig.js` for why both lanes exist.
+   */
+  app: {
+    versionCheck: (payload) =>
+      kamdhenuRequest('/app/version-check', { method: 'POST', body: payload, auth: false }),
+  },
   sites: {
     list: (params, opts) => kamdhenuRequest(`/sites${qs(params)}`, opts),
     listAll: (params, opts) => kamdhenuRequest(`/sites${qs({ ...params, all: 1 })}`, opts),

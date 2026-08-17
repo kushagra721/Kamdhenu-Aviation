@@ -40,6 +40,17 @@ export default function KamdhenuResultDialog({
    */
   actionLabel,
   onAction,
+  /**
+   * An action that LEAVES the app — currently "Directions", which opens Google
+   * Maps at the site a worker is too far from.
+   *
+   * A real anchor, not `onAction` calling `window.open`: Capacitor's bridge
+   * sees a host that is neither the app's own nor in `server.allowNavigation`
+   * and fires an `ACTION_VIEW` intent, which Android hands to the Maps app.
+   * That is the mechanism the More page's external links already rely on, and
+   * it needs no plugin. `actionHref` wins over `onAction` when both are given.
+   */
+  actionHref,
   onClose,
 }) {
   if (!open) return null;
@@ -65,11 +76,15 @@ export default function KamdhenuResultDialog({
       )}
 
       <div className="modal__actions">
-        {onAction && actionLabel && (
+        {actionHref && actionLabel ? (
+          <a className="btn btn--ghost" href={actionHref} target="_blank" rel="noopener noreferrer">
+            {actionLabel}
+          </a>
+        ) : onAction && actionLabel ? (
           <button type="button" className="btn btn--ghost" onClick={onAction}>
             {actionLabel}
           </button>
-        )}
+        ) : null}
         <button type="button" className="btn" onClick={onClose}>
           OK
         </button>

@@ -14,13 +14,40 @@ import Modal from '../../components/Modal.jsx';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { scanFace, liveScanFace, base64ToFile } from '../../native/faceScanner.js';
 import { isCancel } from '../components/kamdhenuCapture.js';
-import { currentPosition, formatCoords } from '../../utils/geolocation.js';
+import { currentPosition, formatCoords, directionsUrl } from '../../utils/geolocation.js';
+import { checkAttendanceUpdate } from '../../native/updateConfig.js';
+import ForceUpdateDialog from '../../native/ForceUpdateDialog.jsx';
 import { primeAudio, playPunchTone, playErrorTone } from '../../utils/feedback.js';
 import { stampPhoto } from '../../utils/stampPhoto.js';
 import { isNativeApp } from '../../utils/native.js';
 import { CameraIcon, CheckIcon, PlusIcon } from '../../components/icons.jsx';
 
 const time = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
+
+/**
+ * A refusal that came from the SITE'S GEOFENCE, turned into what a dialog needs.
+ *
+ * The server refuses a punch made more than `radiusMetres` from a site that has
+ * coordinates, and sends back both the distance and the site's own point. Both
+ * halves matter: the distance is what tells a worker whether they are in the
+ * wrong building or the wrong town, and the point is where "Directions" goes —
+ * taken from the refusal rather than looked up here, so the place they navigate
+ * to is exactly the one the refusal was measured against.
+ *
+ * Returns null for every other kind of error, so callers fall through to their
+ * ordinary handling.
+ */
+const geofenceRefusal = (err) => {
+  const f = err?.fields;
+  if (!f?.outsideGeofence && !f?.locationRequired) return null;
+  return {
+    title: f.locationRequired ? 'Location needed' : 'Too far from the site',
+    message: err.message,
+    // Only offered when there is somewhere to go. A site with no coordinates
+    // cannot produce this error at all, but a malformed payload could.
+    href: directionsUrl(f.site?.lat, f.site?.lng),
+  };
+};
 
 /**
  * "12 August 2026, 10:23 AM" — the whole moment, for a record somebody keeps.
@@ -152,6 +179,25 @@ export default function KamdhenuMarkAttendancePage() {
    * `scanning` stays as the flag the busy overlay renders from.
    */
   const scanningRef = useRef(false);
+  /*
+   * THE SECOND FORCE-UPDATE LANE. `checkAttendanceUpdate` asks our own API
+   * whether this build is still allowed to write attendance; when it is not,
+   * this holds what the dialog renders and no punch is attempted.
+   *
+   * Held here rather than in a launch-time gate on purpose: an outdated build
+   * can still be used to LOOK at attendance while the user updates, and taking
+   * the whole app away for that would be a heavier answer than the problem.
+   */
+  const [blocked, setBlocked] = useState(null);
+  /*
+   * A block is cached for the session; a pass is NOT.
+   *
+   * Once we know the build is behind, that cannot change without a reinstall,
+   * which restarts the app — so re-asking on every tap is pure noise. A null
+   * answer, though, is ambiguous: it means "current" AND "the check could not
+   * be made", so it must be retried rather than remembered as an all-clear.
+   */
+  const blockedRef = useRef(null);
 
   /** One request per render of this page — the daily bundle already carries
    *  every worker's punch state, so there is no per-row lookup. */
@@ -183,6 +229,29 @@ export default function KamdhenuMarkAttendancePage() {
   const nextFor = (r) => (!r.inAt ? 'IN' : !r.outAt ? 'OUT' : 'DONE');
 
   /**
+   * May this build mark attendance? Called before every punch.
+   *
+   * Returns true to proceed. When it returns false the update dialog is already
+   * on screen, so callers just stop — there is nothing further to report.
+   *
+   * On the web it always passes: a browser has no installed build to be out of
+   * date. So does a device that could not reach the check, which is the same
+   * bias every other path in `updateConfig.js` takes — an outage of ours must
+   * not become a worker's missing day's pay.
+   */
+  const allowedToMark = useCallback(async () => {
+    if (blockedRef.current) {
+      setBlocked(blockedRef.current);
+      return false;
+    }
+    const update = await checkAttendanceUpdate();
+    if (!update) return true;
+    blockedRef.current = update;
+    setBlocked(update);
+    return false;
+  }, []);
+
+  /**
    * Mark a punch.
    *
    * `capture` is what the camera produced, when there was one:
@@ -204,6 +273,9 @@ export default function KamdhenuMarkAttendancePage() {
    * nearer. See `embedSingleFace` on the native side.
    */
   const mark = async (userId, direction, capture = null) => {
+    // The backstop for every lane that writes: `markSelected` also checks
+    // before opening its camera, but this is the one no path can skip.
+    if (!(await allowedToMark())) return;
     const file = capture?.file || null;
     setBusyId(userId || 'me');
     setError('');
@@ -236,6 +308,13 @@ export default function KamdhenuMarkAttendancePage() {
        * the dialog can offer the one action that actually helps rather than a
        * dead end. `fields` is where `ApiError`'s details land in the client.
        */
+      // Too far from the site (or no fix at a geofenced one) — the distance is
+      // in the message and Directions is the way out of it.
+      const geo = geofenceRefusal(err);
+      if (geo) {
+        setResult({ tone: 'error', title: geo.title, message: geo.message, href: geo.href });
+        return;
+      }
       const notRegistered = err.fields?.faceNotRegistered;
       setResult({
         tone: 'error',
@@ -270,6 +349,10 @@ export default function KamdhenuMarkAttendancePage() {
       await mark(id, direction);
       return;
     }
+    // Checked BEFORE the camera opens, not only in `mark`: asking somebody to
+    // stand a worker in front of a lens and then refusing the punch is a worse
+    // way to say the same thing.
+    if (!(await allowedToMark())) return;
     setBusyId(id);
     try {
       const scan = await liveScanFace({ title: `${member.name || 'Mark'} — ${direction}` });
@@ -318,6 +401,13 @@ export default function KamdhenuMarkAttendancePage() {
     // could land two punches for the same person. The scanner has its own guard
     // against re-firing; this is the one for the button.
     if (scanningRef.current) return;
+    /*
+     * THE VERSION CHECK COMES FIRST, before the camera and before the guard is
+     * set. A build that may not write attendance should not open a scanner at
+     * all — the refusal would otherwise arrive after the face had been
+     * captured, which reads as the scan having failed.
+     */
+    if (!(await allowedToMark())) return;
     scanningRef.current = true;
     /*
      * Unlock audio HERE, inside the tap.
@@ -431,6 +521,26 @@ export default function KamdhenuMarkAttendancePage() {
        * they walk away believing they clocked in.
        */
       playErrorTone();
+      /*
+       * TOO FAR FROM THE SITE. Its own branch because the answer is not "try
+       * again" — it is "go to the site", and the dialog can offer exactly that.
+       * The photo still rides along: it is the frame that was captured, and
+       * seeing it beside "you are 4.2 km away" is what makes the refusal
+       * legible rather than mysterious.
+       */
+      const geo = geofenceRefusal(err);
+      if (geo) {
+        setPunch({
+          tone: 'error',
+          title: geo.title,
+          message: geo.message,
+          photoUrl: objectUrl,
+          actionHref: geo.href,
+          actionLabel: geo.href ? 'Directions' : null,
+        });
+        objectUrl = null;
+        return;
+      }
       const notRegistered = err.fields?.faceNotRegistered;
       /*
        * A refused match reports HOW FAR OFF it was.
@@ -604,6 +714,8 @@ export default function KamdhenuMarkAttendancePage() {
           tone={result?.tone || 'error'}
           title={result?.title}
           message={result?.message}
+          actionHref={result?.href}
+          actionLabel={result?.href ? 'Directions' : undefined}
           onClose={() => setResult(null)}
         />
 
@@ -620,8 +732,9 @@ export default function KamdhenuMarkAttendancePage() {
           at={punch?.at}
           location={punch?.location}
           photoUrl={punch?.photoUrl}
-        photoStamped={punch?.photoStamped}
-          actionLabel={punch?.action?.label}
+          photoStamped={punch?.photoStamped}
+          actionHref={punch?.actionHref}
+          actionLabel={punch?.actionLabel || punch?.action?.label}
           onAction={punch?.action ? () => { const to = punch.action.to; closePunch(); navigate(to); } : undefined}
           onClose={closePunch}
         />
@@ -635,6 +748,14 @@ export default function KamdhenuMarkAttendancePage() {
           </div>,
           document.body
         )}
+
+        {/*
+          The build is too old to write attendance. DISMISSABLE here, unlike the
+          launch gate: this blocks one action, not the app, and refusing to let
+          somebody close a dialog they opened by pressing Mark IN would strand
+          them on a screen with nothing else to do.
+        */}
+        <ForceUpdateDialog update={blocked} onClose={() => setBlocked(null)} />
       </KamdhenuListPage>
     );
   }
@@ -711,7 +832,8 @@ export default function KamdhenuMarkAttendancePage() {
         tone={result?.tone || 'error'}
         title={result?.title}
         message={result?.message}
-        actionLabel={result?.action?.label}
+        actionHref={result?.href}
+        actionLabel={result?.href ? 'Directions' : result?.action?.label}
         onAction={result?.action ? () => { setResult(null); navigate(result.action.to); } : undefined}
         onClose={() => setResult(null)}
       />
@@ -730,7 +852,8 @@ export default function KamdhenuMarkAttendancePage() {
         location={punch?.location}
         photoUrl={punch?.photoUrl}
         photoStamped={punch?.photoStamped}
-        actionLabel={punch?.action?.label}
+        actionHref={punch?.actionHref}
+        actionLabel={punch?.actionLabel || punch?.action?.label}
         onAction={punch?.action ? () => { const to = punch.action.to; closePunch(); navigate(to); } : undefined}
         onClose={closePunch}
       />
@@ -787,6 +910,9 @@ export default function KamdhenuMarkAttendancePage() {
           </div>
         </Modal>
       )}
+
+      {/* Same dialog, same dismissable behaviour — see the worker branch. */}
+      <ForceUpdateDialog update={blocked} onClose={() => setBlocked(null)} />
     </KamdhenuListPage>
   );
 }
