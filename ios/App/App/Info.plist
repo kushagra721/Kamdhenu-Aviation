@@ -22,6 +22,14 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Kamdhenu Aviation uses the camera to photograph work units, attendance and approvals on site.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Kamdhenu Aviation lets you attach existing photos to job work, vouchers and attendance records.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Kamdhenu Aviation saves exported reports and captured photos to your photo library.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Kamdhenu Aviation records the location of an attendance punch to confirm it was made at the site.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
