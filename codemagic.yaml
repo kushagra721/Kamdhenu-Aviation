@@ -115,6 +115,33 @@ workflows:
           # them on a fresh clone — it is not optional.
           npx cap sync ios
 
+      - name: Normalise SPM paths written on Windows
+        script: |
+          # `npx cap sync ios` run on WINDOWS writes the plugin paths in
+          # Package.swift with backslashes:
+          #
+          #     path: "..\..\..\node_modules\@capacitor\app"
+          #
+          # On macOS a backslash is not a separator, and in a Swift string
+          # literal `\n` is a newline and `\@` is an invalid escape — so the
+          # manifest does not even parse and Xcode reports the useless
+          # "Missing package product 'CapApp-SPM'". Syncing on macOS rewrites
+          # it correctly, so this is normally a no-op; it is here because the
+          # file is committed and one sync from a Windows machine reintroduces
+          # it. Forward slashes work on both platforms.
+          python3 - <<'PY'
+          import re, io
+          p = 'ios/App/CapApp-SPM/Package.swift'
+          s = io.open(p, encoding='utf-8').read()
+          fixed, n = re.subn(r'path:\s*"([^"]*)"',
+                             lambda m: 'path: "%s"' % m.group(1).replace(chr(92), '/'), s)
+          if fixed != s:
+              io.open(p, 'w', encoding='utf-8', newline='\n').write(fixed)
+              print('normalised %d path literal(s)' % n)
+          else:
+              print('paths already POSIX — nothing to do')
+          PY
+
       - name: Resolve Swift package dependencies
         script: |
           # Capacitor 8 wires its iOS plugins through Swift Package Manager,
@@ -204,6 +231,24 @@ workflows:
 
       - name: Sync web assets and plugins into the iOS project
         script: npx cap sync ios
+
+      - name: Normalise SPM paths written on Windows
+        script: |
+          # See the same step in ios-unsigned for why this exists. Normally a
+          # no-op; it catches a Package.swift committed from a Windows sync,
+          # which fails as "Missing package product 'CapApp-SPM'".
+          python3 - <<'PY'
+          import re, io
+          p = 'ios/App/CapApp-SPM/Package.swift'
+          s = io.open(p, encoding='utf-8').read()
+          fixed, n = re.subn(r'path:\s*"([^"]*)"',
+                             lambda m: 'path: "%s"' % m.group(1).replace(chr(92), '/'), s)
+          if fixed != s:
+              io.open(p, 'w', encoding='utf-8', newline='\n').write(fixed)
+              print('normalised %d path literal(s)' % n)
+          else:
+              print('paths already POSIX — nothing to do')
+          PY
 
       - name: Declare export compliance
         script: |
