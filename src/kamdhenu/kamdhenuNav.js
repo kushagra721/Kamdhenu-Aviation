@@ -9,6 +9,7 @@ import {
   ReportsIcon,
   SettingsIcon,
   CameraIcon,
+  CheckIcon,
 } from '../components/icons.jsx';
 
 /**
@@ -31,6 +32,18 @@ export const NAV = [
     to: '/kamdhenu/equipment-progress',
     label: 'Equipment Progress',
     Icon: ActivityIcon,
+    roles: ALL,
+  },
+  {
+    // The same rows as Equipment Progress with Status = Done pinned — one
+    // component serves both (see KamdhenuEquipmentProgressPage's `doneOnly`).
+    // `countKey` asks the shell for a live badge; a nav entry with no key
+    // simply renders without one.
+    type: 'link',
+    to: '/kamdhenu/equipment-done',
+    label: 'Equipment Done',
+    countKey: 'equipmentDone',
+    Icon: CheckIcon,
     roles: ALL,
   },
   { type: 'section', label: 'Admin', roles: ['ADMIN'] },

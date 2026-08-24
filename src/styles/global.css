@@ -9719,7 +9719,33 @@ a.btn {
   text-overflow: ellipsis;
 }
 
+/* Live count beside a nav entry (Equipment Done). `flex-shrink: 0` so a
+   four-digit count squeezes the label's ellipsis rather than wrapping the row. */
+.kerp-nav__badge {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+.kerp-nav__item--active .kerp-nav__badge {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: transparent;
+  color: inherit;
+}
+
+/* The badge sits beside a label; with the rail collapsed there is no label and
+   no room, so it goes with it. Restored on mobile below, where the same
+   "collapsed" class is in force but the drawer is full width. */
 .kerp-shell--collapsed .kerp-nav__label,
+.kerp-shell--collapsed .kerp-nav__badge,
 .kerp-shell--collapsed .kerp-nav__chevron {
   display: none;
 }
@@ -10332,6 +10358,10 @@ a.btn {
     display: initial;
   }
 
+  .kerp-shell--collapsed .kerp-nav__badge {
+    display: block;
+  }
+
   .kerp-shell--collapsed .kerp-nav__item {
     justify-content: flex-start;
     padding: 9px 10px;
@@ -10397,6 +10427,12 @@ a.btn {
 
 .kerp-items-table .input {
   min-width: 84px;
+}
+
+/* The searchable material picker sits in a row of `.input`s, which are 50px —
+   `.sel__btn`'s own 44px would leave it visibly short of its neighbours. */
+.kerp-items-table .sel__btn {
+  height: 50px;
 }
 
 .kerp-items-table td {

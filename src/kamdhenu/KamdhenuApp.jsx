@@ -22,9 +22,8 @@ const KamdhenuEquipmentPage = lazy(() => import('./pages/KamdhenuEquipmentPage.j
 const KamdhenuPoListPage = lazy(() => import('./pages/KamdhenuPoListPage.jsx'));
 const KamdhenuPoFormPage = lazy(() => import('./pages/KamdhenuPoFormPage.jsx'));
 const KamdhenuPoDetailPage = lazy(() => import('./pages/KamdhenuPoDetailPage.jsx'));
-const KamdhenuMaterialInListPage = lazy(() => import('./pages/KamdhenuMaterialInListPage.jsx'));
+const KamdhenuVoucherListPage = lazy(() => import('./pages/KamdhenuVoucherListPage.jsx'));
 const KamdhenuMaterialInFormPage = lazy(() => import('./pages/KamdhenuMaterialInFormPage.jsx'));
-const KamdhenuMaterialOutListPage = lazy(() => import('./pages/KamdhenuMaterialOutListPage.jsx'));
 const KamdhenuMaterialOutFormPage = lazy(() => import('./pages/KamdhenuMaterialOutFormPage.jsx'));
 const KamdhenuJobWorkViewPage = lazy(() => import('./pages/KamdhenuJobWorkViewPage.jsx'));
 const KamdhenuEquipmentProgressPage = lazy(() => import('./pages/KamdhenuEquipmentProgressPage.jsx'));
@@ -90,7 +89,11 @@ export default function KamdhenuApp({ nativeEntryPath }) {
         {/* Equipment Progress — read-only, derived from job work units, so it
             is open to every signed-in role (the service scopes staff to their
             own site). */}
-        <Route path="equipment-progress" element={<KamdhenuEquipmentProgressPage />} />
+        {/* `key` matters: both routes render the SAME component, so React
+            would otherwise reuse the instance across the two and carry the
+            other tab's site filter and page number over with it. */}
+        <Route path="equipment-progress" element={<KamdhenuEquipmentProgressPage key="progress" />} />
+        <Route path="equipment-done" element={<KamdhenuEquipmentProgressPage key="done" doneOnly />} />
         {/* Completing units is a write, so it follows Job Work's permissions
             rather than Equipment Progress's read-only openness. */}
         <Route path="equipment-progress/mark-done" element={adminOrSupervisor(<KamdhenuMarkDonePage />)} />
@@ -117,13 +120,13 @@ export default function KamdhenuApp({ nativeEntryPath }) {
         <Route path="purchase-orders/:id/edit" element={adminOnly(<KamdhenuPoFormPage />)} />
 
         {/* Material IN — ADMIN + SUPERVISOR */}
-        <Route path="material-in" element={adminOrSupervisor(<KamdhenuMaterialInListPage />)} />
+        <Route path="material-in" element={adminOrSupervisor(<KamdhenuVoucherListPage kind="IN" />)} />
         <Route path="material-in/new" element={adminOrSupervisor(<KamdhenuMaterialInFormPage />)} />
         <Route path="material-in/:id" element={adminOrSupervisor(<KamdhenuVoucherViewPage kind="IN" />)} />
         <Route path="material-in/:id/edit" element={adminOrSupervisor(<KamdhenuMaterialInFormPage />)} />
 
         {/* Material OUT — ADMIN + SUPERVISOR */}
-        <Route path="material-out" element={adminOrSupervisor(<KamdhenuMaterialOutListPage />)} />
+        <Route path="material-out" element={adminOrSupervisor(<KamdhenuVoucherListPage kind="OUT" />)} />
         <Route path="material-out/new" element={adminOrSupervisor(<KamdhenuMaterialOutFormPage />)} />
         <Route path="material-out/:id" element={adminOrSupervisor(<KamdhenuVoucherViewPage kind="OUT" />)} />
         <Route path="material-out/:id/edit" element={adminOrSupervisor(<KamdhenuMaterialOutFormPage />)} />

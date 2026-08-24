@@ -1,8 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
+import Select from '../../components/Select.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../../components/icons.jsx';
+
+/**
+ * The material picker is searchable, so the label has to carry everything
+ * somebody would search BY — `Select` filters on the label text and nothing
+ * else, and a store keeps material codes for exactly this reason. Name alone
+ * would make a code typed into the box match nothing.
+ */
+export const materialOption = (m) => ({
+  value: m.id,
+  label: m.materialCode ? `${m.materialName} (${m.materialCode})` : m.materialName,
+});
 
 const EMPTY_ITEM = { materialId: '', quantity: '', remarks: '' };
 const dateInput = (iso) => (iso ? String(iso).slice(0, 10) : '');
@@ -76,6 +88,8 @@ export default function KamdhenuMaterialInFormPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  const materialOptions = useMemo(() => materials.map(materialOption), [materials]);
 
   const setItem = (index, patch) =>
     setItems((list) => list.map((it, i) => (i === index ? { ...it, ...patch } : it)));
@@ -202,18 +216,15 @@ export default function KamdhenuMaterialInFormPage() {
                 {items.map((it, i) => (
                   <tr key={i} className="kerp-table__row--static">
                     <td data-label="Material">
-                      <select
-                        className="input"
+                      {/* A native <select> is unusable past a screenful and
+                          offers no way to type past it — a material master runs
+                          to hundreds of rows. */}
+                      <Select
                         value={it.materialId}
-                        onChange={(e) => setItem(i, { materialId: e.target.value })}
-                      >
-                        <option value="">— Select material —</option>
-                        {materials.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.materialName}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(v) => setItem(i, { materialId: v })}
+                        options={materialOptions}
+                        placeholder="— Select material —"
+                      />
                     </td>
                     <td data-label="Quantity Received">
                       <input

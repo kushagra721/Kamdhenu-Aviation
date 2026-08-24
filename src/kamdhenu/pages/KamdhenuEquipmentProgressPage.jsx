@@ -37,8 +37,18 @@ const EXPORT_COLUMNS = [
  * Read-only by design: every value is derived server-side from job work
  * activity (see kamdhenuEquipmentProgress.service.js), so there is nothing on
  * this screen to edit — it updates itself as job works progress.
+ *
+ * `doneOnly` serves the **Equipment Done** tab from this same component. It is
+ * the same rows through the same endpoint with `status=DONE` pinned, so the two
+ * screens cannot disagree about what a unit's status is or what a column means.
+ * Three things change with it, each because the set is now single-status:
+ *   - the Status FILTER is withheld — a control whose only usable value is
+ *     already applied is a control that does nothing;
+ *   - the four STAT CARDS are withheld — they are a breakdown, and a breakdown
+ *     of one status is the total said twice. The count moves to the meta row;
+ *   - **Mark As Done** goes, since nothing on this page is still to be done.
  */
-export default function KamdhenuEquipmentProgressPage() {
+export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
   const toast = useKamdhenuToast();
   const navigate = useNavigate();
   const admin = useSelector(selectKamdhenuAdmin);
@@ -54,7 +64,8 @@ export default function KamdhenuEquipmentProgressPage() {
   // Staff are locked to their own site server-side; the picker is hidden for
   // them rather than shown with a single, unchangeable option.
   const [siteId, setSiteId] = useState('');
-  const [status, setStatus] = useState('');
+  // Pinned, never rendered as a control, on the Done tab.
+  const [status, setStatus] = useState(doneOnly ? 'DONE' : '');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
 
@@ -182,35 +193,50 @@ export default function KamdhenuEquipmentProgressPage() {
           </select>
         </div>
       )}
-      <div className="kerp-filter-bar__field">
-        <label className="field__label">Status</label>
-        <select
-          className="input"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
-          {STATUSES.map((s) => (
-            <option key={s || 'all'} value={s}>
-              {s ? STATUS_LABEL[s] : 'All statuses'}
-            </option>
-          ))}
-        </select>
-      </div>
+      {!doneOnly && (
+        <div className="kerp-filter-bar__field">
+          <label className="field__label">Status</label>
+          <select
+            className="input"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+          >
+            {STATUSES.map((s) => (
+              <option key={s || 'all'} value={s}>
+                {s ? STATUS_LABEL[s] : 'All statuses'}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </>
   );
 
   return (
     <KamdhenuListPage
-      title="Equipment Progress"
-      subtitle="Every equipment unit by serial number, updated as job work progresses."
-      create={{
-        label: 'Mark As Done',
-        Icon: CheckIcon,
-        onClick: () => navigate('/kamdhenu/equipment-progress/mark-done'),
-      }}
+      title={doneOnly ? 'Equipment Done' : 'Equipment Progress'}
+      subtitle={
+        doneOnly
+          ? 'Every equipment unit whose after picture is in — the completed work.'
+          : 'Every equipment unit by serial number, updated as job work progresses.'
+      }
+      create={
+        doneOnly
+          ? undefined
+          : {
+              label: 'Mark As Done',
+              Icon: CheckIcon,
+              onClick: () => navigate('/kamdhenu/equipment-progress/mark-done'),
+            }
+      }
+      // The stat cards lead with Total Records on the Progress tab, so the meta
+      // row carries the pager alone there. With the cards gone, the count is
+      // the only thing left saying how much of it there is.
+      count={doneOnly ? (stats?.done ?? null) : undefined}
+      countLabel="Done"
       search={search}
       onSearchChange={(v) => {
         setSearch(v);
@@ -222,8 +248,8 @@ export default function KamdhenuEquipmentProgressPage() {
       pagination={{ page, totalPages, onPageChange: setPage }}
       filters={filters}
       exportConfig={{
-        filename: 'equipment-progress',
-        title: 'Equipment Progress',
+        filename: doneOnly ? 'equipment-done' : 'equipment-progress',
+        title: doneOnly ? 'Equipment Done' : 'Equipment Progress',
         columns: EXPORT_COLUMNS,
         fetchRows: async () =>
           (
@@ -235,17 +261,20 @@ export default function KamdhenuEquipmentProgressPage() {
             })
           ).equipmentProgress || [],
       }}
-      filterCount={[siteId, status].filter(Boolean).length}
+      // The pinned DONE is not something the user chose, so it must not show as
+      // an active filter — a badge reading "1" over a drawer with one control
+      // in it says the site has been narrowed when it has not.
+      filterCount={[siteId, doneOnly ? '' : status].filter(Boolean).length}
       onClearFilters={() => {
         if (!isStaff) setSiteId('');
-        setStatus('');
+        if (!doneOnly) setStatus('');
         setPage(1);
       }}
       beforeFilters={
         /* Counts for the current site/search selection — deliberately NOT
            narrowed by the status filter, so the four cards always add up to
            Total. Each card also applies its status, so they double as filters. */
-        stats ? (
+        stats && !doneOnly ? (
           <div className="kerp-stat-row">
             {[
               { key: '', label: 'Total Records', value: stats.total, accent: 'indigo' },
@@ -278,7 +307,11 @@ export default function KamdhenuEquipmentProgressPage() {
           rows={rows}
           loading={loading}
           page={page}
-          emptyText="No equipment units recorded yet. They appear here as soon as a job work is created."
+          emptyText={
+            doneOnly
+              ? 'Nothing completed yet. A unit lands here once its after picture is in.'
+              : 'No equipment units recorded yet. They appear here as soon as a job work is created.'
+          }
         />
       </div>
     </KamdhenuListPage>

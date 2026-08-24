@@ -11,6 +11,7 @@ import {
 import { KamdhenuToastProvider } from './components/KamdhenuToast.jsx';
 import { applyStatusBarTheme } from '../native/androidShell.js';
 import { NAV, navForRole } from './kamdhenuNav.js';
+import { useKamdhenuNavCounts } from './kamdhenuNavCounts.js';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -50,6 +51,7 @@ const CRUMB_LABELS = {
   'material-out': 'Material OUT',
   stock: 'Material Stock',
   'equipment-progress': 'Equipment Progress',
+  'equipment-done': 'Equipment Done',
   'mark-done': 'Mark As Done',
   // Attendance. Every segment here was missing, so both crumbs fell through to
   // the 'Details' fallback and the header read "Details / Details" on all four
@@ -115,6 +117,7 @@ export default function KamdhenuLayout() {
   const [openGroups, setOpenGroups] = useState({});
 
   const items = navForRole(role);
+  const navCounts = useKamdhenuNavCounts();
   const crumbs = crumbsFromPath(location.pathname);
   // Exact match: `/kamdhenu/job-works` is a root tab, `/kamdhenu/job-works/123`
   // is an inner page.
@@ -236,6 +239,9 @@ export default function KamdhenuLayout() {
                   >
                     <item.Icon size={18} />
                     <span className="kerp-nav__label">{item.label}</span>
+                    {item.countKey && navCounts[item.countKey] != null && (
+                      <span className="kerp-nav__badge">{navCounts[item.countKey]}</span>
+                    )}
                   </NavLink>
                 );
               }

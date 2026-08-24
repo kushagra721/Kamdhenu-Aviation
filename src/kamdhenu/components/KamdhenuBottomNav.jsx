@@ -31,7 +31,15 @@ const ITEMS = [
   // The other four need no such prefix: NavLink already matches descendants, so
   // /more/profile lights More on its own.
   { to: '/kamdhenu/attendance/mark', label: 'Attendance', Icon: CameraIcon, match: '/kamdhenu/attendance' },
-  { to: '/kamdhenu/equipment-progress', label: 'Equipment', Icon: ActivityIcon },
+  // Same reason as Attendance above: Equipment Done and the Equipment master
+  // are reached from More and are not descendants of `to`, so without the
+  // prefix the bar goes unlit on both.
+  {
+    to: '/kamdhenu/equipment-progress',
+    label: 'Equipment',
+    Icon: ActivityIcon,
+    match: '/kamdhenu/equipment',
+  },
   { to: '/kamdhenu/more', label: 'More', Icon: MoreIcon },
 ];
 

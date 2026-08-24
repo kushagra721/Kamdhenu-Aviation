@@ -349,6 +349,11 @@ export const kamdhenuApi = {
     listAll: (params, opts) => kamdhenuRequest(`/material-in${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/material-in/${id}`),
     create: (payload) => kamdhenuRequest('/material-in', { method: 'POST', body: payload }),
+    // Import posts GROUPS, not rows — a voucher is a header plus N material
+    // lines, so the sheet's rows are folded by their Voucher Ref first. Same
+    // shape as the work-order importer, and for the same reason.
+    importGroups: (payload) => kamdhenuRequest('/material-in/import', { method: 'POST', body: payload }),
+    bulkDelete: (payload) => kamdhenuRequest('/material-in/bulk-delete', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/material-in/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/material-in/${id}`, { method: 'DELETE' }),
   },
@@ -357,6 +362,9 @@ export const kamdhenuApi = {
     listAll: (params, opts) => kamdhenuRequest(`/material-out${qs({ ...params, all: 1 })}`, opts),
     get: (id) => kamdhenuRequest(`/material-out/${id}`),
     create: (payload) => kamdhenuRequest('/material-out', { method: 'POST', body: payload }),
+    // Grouped, same as material IN above.
+    importGroups: (payload) => kamdhenuRequest('/material-out/import', { method: 'POST', body: payload }),
+    bulkDelete: (payload) => kamdhenuRequest('/material-out/bulk-delete', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/material-out/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/material-out/${id}`, { method: 'DELETE' }),
   },

@@ -6,6 +6,7 @@ import {
   selectKamdhenuRole,
 } from '../../store/slices/kamdhenuAuthSlice.js';
 import { navForRole } from '../kamdhenuNav.js';
+import { useKamdhenuNavCounts } from '../kamdhenuNavCounts.js';
 import { COMPANY_LINKS } from '../kamdhenuLinks.js';
 import {
   UserIcon,
@@ -47,7 +48,7 @@ const OWNED_BY_ANOTHER_SECTION = new Set(['/kamdhenu/settings']);
  * external-link glyph rather than the chevron — a chevron promises another
  * screen inside the app, and these hand you to the browser.
  */
-function MoreRow({ Icon, label, hint, onClick, href, danger }) {
+function MoreRow({ Icon, label, hint, count, onClick, href, danger }) {
   const body = (
     <>
       <span className="kerp-more__icon">{Icon ? <Icon size={17} /> : null}</span>
@@ -55,6 +56,9 @@ function MoreRow({ Icon, label, hint, onClick, href, danger }) {
         <span className="kerp-more__label">{label}</span>
         {hint && <span className="kerp-more__hint">{hint}</span>}
       </span>
+      {/* Same badge the sidebar shows, so a row means the same thing whichever
+          way the user reached it. */}
+      {count != null && <span className="kerp-nav__badge">{count}</span>}
       {href ? <ExternalLinkIcon size={15} /> : !danger && <ChevronRightIcon size={16} />}
     </>
   );
@@ -85,6 +89,7 @@ export default function KamdhenuMorePage() {
   const dispatch = useDispatch();
   const admin = useSelector(selectKamdhenuAdmin);
   const role = useSelector(selectKamdhenuRole) || 'ADMIN';
+  const navCounts = useKamdhenuNavCounts();
 
   const name = admin?.name || admin?.email || 'Account';
 
@@ -96,7 +101,7 @@ export default function KamdhenuMorePage() {
   navForRole(role).forEach((item) => {
     if (item.type === 'link') {
       if (!IN_BOTTOM_BAR.has(item.to) && !OWNED_BY_ANOTHER_SECTION.has(item.to)) {
-        links.push({ to: item.to, label: item.label, Icon: item.Icon });
+        links.push({ to: item.to, label: item.label, Icon: item.Icon, countKey: item.countKey });
       }
     } else if (item.type === 'group') {
       const children = item.children.filter(
@@ -128,7 +133,13 @@ export default function KamdhenuMorePage() {
         <section className="panel kerp-more__group">
           {/* <h2 className="kerp-more__title">Workspace</h2> */}
           {links.map((l) => (
-            <MoreRow key={l.to} Icon={l.Icon || ListIcon} label={l.label} onClick={() => navigate(l.to)} />
+            <MoreRow
+              key={l.to}
+              Icon={l.Icon || ListIcon}
+              label={l.label}
+              count={l.countKey ? navCounts[l.countKey] ?? null : null}
+              onClick={() => navigate(l.to)}
+            />
           ))}
         </section>
       )}

@@ -6,6 +6,7 @@ import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuImportWizard from '../components/KamdhenuImportWizard.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
+import { isSheetDate, groupByRef } from '../components/kamdhenuSheet.js';
 
 /**
  * ONE ROW PER ORDERED LINE.
@@ -42,29 +43,6 @@ const IMPORT_SPEC = [
   { key: 'quantity', label: 'Quantity', example: '100', aliases: ['qty', 'poq', 'quantity'] },
 ];
 
-/**
- * Is this a date the server will accept?
- *
- * Mirrors `kamdhenuPo.service.js#parseSheetDate` so an unusable date is caught
- * at the Validate step — which writes nothing — instead of surfacing as a
- * failed row after the import has already started.
- *
- * The RANGE check is the part that matters and is easy to leave out: a regex
- * happily matches `2026-13-01`, and `Date.UTC` does not reject it either — it
- * rolls the month over into January 2027. Shape alone is not validation.
- */
-const isSheetDate = (value, required) => {
-  if (!value) return !required;
-  const iso = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  const dmy = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (!iso && !dmy) return false;
-  const [y, m, d] = iso
-    ? [Number(iso[1]), Number(iso[2]), Number(iso[3])]
-    : [Number(dmy[3]), Number(dmy[2]), Number(dmy[1])];
-  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-};
 
 const EXPORT_COLUMNS = [
   { key: 'poNumber', label: 'WO No' },
@@ -222,32 +200,9 @@ export default function KamdhenuPoListPage() {
     return null;
   };
 
-  /**
-   * Fold the flat lines into work orders.
-   *
-   * This is what the wizard batches, so an order can never be split across two
-   * requests and imported as two. Rows sharing a Work Order Ref join up in the
-   * order they appear; a BLANK ref is deliberately never grouped — two
-   * unrelated single-line orders would otherwise merge into one just because
-   * neither filled the column in.
-   */
-  const groupWorkOrderRows = (validRows) => {
-    const groups = [];
-    const byRef = new Map();
-    validRows.forEach((row) => {
-      const ref = String(row.ref || '').trim();
-      if (ref && byRef.has(ref)) {
-        byRef.get(ref).rows.push(row);
-        return;
-      }
-      // `__row` is the sheet row the wizard tagged on — the server echoes it
-      // back so an error names a line the user can actually find.
-      const group = { ref: ref || null, sheetRow: row.__row ?? null, rows: [row] };
-      groups.push(group);
-      if (ref) byRef.set(ref, group);
-    });
-    return groups;
-  };
+  // `groupByRef` is shared with the voucher importers — see kamdhenuSheet.js
+  // for why a blank ref is never grouped.
+  const groupWorkOrderRows = (validRows) => groupByRef(validRows, 'ref');
 
   const importBatch = (batch, batchSize) =>
     kamdhenuApi.purchaseOrders.importGroups({ groups: batch, batchSize });

@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
+import Select from '../../components/Select.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../../components/icons.jsx';
+// Shared with the IN form so both pickers search on the same text — a code
+// that finds a material on one screen must find it on the other.
+import { materialOption } from './KamdhenuMaterialInFormPage.jsx';
 
 const EMPTY_ITEM = { materialId: '', quantity: '', remarks: '' };
 const dateInput = (iso) => (iso ? String(iso).slice(0, 10) : '');
@@ -106,6 +110,8 @@ export default function KamdhenuMaterialOutFormPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPo?.siteId]);
+
+  const materialOptions = useMemo(() => materials.map(materialOption), [materials]);
 
   const setItem = (index, patch) =>
     setItems((list) => list.map((it, i) => (i === index ? { ...it, ...patch } : it)));
@@ -236,19 +242,16 @@ export default function KamdhenuMaterialOutFormPage() {
                   return (
                     <tr key={i} className="kerp-table__row--static">
                       <td data-label="Material">
-                        <select
-                          className="input"
+                        {/* Searchable — see the note on the IN form: a native
+                            <select> cannot be typed past, and this master runs
+                            to hundreds of rows. */}
+                        <Select
                           value={it.materialId}
-                          onChange={(e) => setItem(i, { materialId: e.target.value })}
+                          onChange={(v) => setItem(i, { materialId: v })}
+                          options={materialOptions}
                           disabled={!poId}
-                        >
-                          <option value="">{poId ? '— Select material —' : 'Pick a work order first'}</option>
-                          {materials.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.materialName}
-                            </option>
-                          ))}
-                        </select>
+                          placeholder={poId ? '— Select material —' : 'Pick a work order first'}
+                        />
                         {it.materialId && available !== null && (
                           <span className={`kerp-stock-hint ${over ? 'kerp-stock-hint--warn' : ''}`}>
                             Available at site: {fmtQty(available)}
