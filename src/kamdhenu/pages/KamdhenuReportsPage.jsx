@@ -3,6 +3,7 @@ import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { exportCsv, printTable } from '../components/kamdhenuExport.js';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 const REPORT_TYPES = [
   { value: 'site-progress', label: 'Site Wise Progress Report' },
@@ -92,46 +93,47 @@ export default function KamdhenuReportsPage() {
         <div className="kerp-filter-bar">
           <div className="field">
             <label className="field__label">Report</label>
-            <select className="input" value={type} onChange={(e) => setType(e.target.value)}>
-              {REPORT_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
+            <KamdhenuSelect
+              value={type}
+              onChange={setType}
+              options={REPORT_TYPES.map((t) => ({ value: t.value, label: t.label }))}
+              placeholder="Select a report"
+            />
           </div>
           <div className="field">
             <label className="field__label">Site</label>
-            <select className="input" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-              <option value="">All sites</option>
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.siteName}
-                </option>
-              ))}
-            </select>
+            {/* The leading empty-value entry is what clears the filter again —
+                a placeholder is not selectable. Same for the two below. */}
+            <KamdhenuSelect
+              value={siteId}
+              onChange={setSiteId}
+              options={[{ value: '', label: 'All sites' }, ...sites.map((s) => ({ value: s.id, label: s.siteName }))]}
+              placeholder="All sites"
+            />
           </div>
           <div className="field">
             <label className="field__label">Work Order</label>
-            <select className="input" value={poId} onChange={(e) => setPoId(e.target.value)}>
-              <option value="">All work orders</option>
-              {pos.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.poNumber} — {p.siteName}
-                </option>
-              ))}
-            </select>
+            <KamdhenuSelect
+              value={poId}
+              onChange={setPoId}
+              options={[
+                { value: '', label: 'All work orders' },
+                ...pos.map((p) => ({ value: p.id, label: `${p.poNumber} — ${p.siteName}` })),
+              ]}
+              placeholder="All work orders"
+            />
           </div>
           <div className="field">
             <label className="field__label">Material</label>
-            <select className="input" value={materialId} onChange={(e) => setMaterialId(e.target.value)}>
-              <option value="">All materials</option>
-              {materials.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.materialName}
-                </option>
-              ))}
-            </select>
+            <KamdhenuSelect
+              value={materialId}
+              onChange={setMaterialId}
+              options={[
+                { value: '', label: 'All materials' },
+                ...materials.map((m) => ({ value: m.id, label: m.materialName })),
+              ]}
+              placeholder="All materials"
+            />
           </div>
           <div className="field">
             <label className="field__label">From</label>

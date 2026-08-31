@@ -7,6 +7,7 @@ import KamdhenuImportWizard from '../components/KamdhenuImportWizard.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { isSheetDate, groupByRef } from '../components/kamdhenuSheet.js';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 /**
  * ONE ROW PER ORDERED LINE.
@@ -158,21 +159,16 @@ export default function KamdhenuPoListPage() {
   const filters = (
     <div className="field">
       <label className="field__label">Site</label>
-      <select
-        className="input"
+      {/* The leading empty-value entry is what clears the filter again. */}
+      <KamdhenuSelect
         value={siteId}
-        onChange={(e) => {
-          setSiteId(e.target.value);
+        onChange={(v) => {
+          setSiteId(v);
           setPage(1);
         }}
-      >
-        <option value="">All sites</option>
-        {sites.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.siteName}
-          </option>
-        ))}
-      </select>
+        options={[{ value: '', label: 'All sites' }, ...sites.map((s) => ({ value: s.id, label: s.siteName }))]}
+        placeholder="All sites"
+      />
     </div>
   );
 

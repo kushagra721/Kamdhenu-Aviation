@@ -6,6 +6,7 @@ import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import KamdhenuImageAnnotator from '../components/KamdhenuImageAnnotator.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, TrashIcon } from '../../components/icons.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -315,14 +316,12 @@ export default function KamdhenuJobWorkFormPage() {
               </div>
               <div className="field">
                 <label className="field__label">Select Work Order *</label>
-                <select className="input" value={poId} onChange={(e) => pickPo(e.target.value)}>
-                  <option value="">— Select Work Order —</option>
-                  {pos.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.poNumber} — {p.siteName}
-                    </option>
-                  ))}
-                </select>
+                <KamdhenuSelect
+                  value={poId}
+                  onChange={pickPo}
+                  options={pos.map((p) => ({ value: p.id, label: `${p.poNumber} — ${p.siteName}` }))}
+                  placeholder="— Select Work Order —"
+                />
                 {fieldError('poId')}
               </div>
             </div>
@@ -330,22 +329,16 @@ export default function KamdhenuJobWorkFormPage() {
             <div className="kerp-form-row">
               <div className="field">
                 <label className="field__label">Select Equipment *</label>
-                <select
-                  className="input"
+                <KamdhenuSelect
                   value={equipmentId}
-                  onChange={(e) => {
-                    setEquipmentId(e.target.value);
+                  onChange={(v) => {
+                    setEquipmentId(v);
                     setStartQty('');
                   }}
+                  options={poItems.map((it) => ({ value: it.equipmentId, label: it.equipmentName }))}
                   disabled={!poDetail}
-                >
-                  <option value="">{poDetail ? '— Select Equipment —' : 'Pick a work order first'}</option>
-                  {poItems.map((it) => (
-                    <option key={it.equipmentId} value={it.equipmentId}>
-                      {it.equipmentName}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={poDetail ? '— Select Equipment —' : 'Pick a work order first'}
+                />
                 {fieldError('equipmentId')}
               </div>
               <div className="field">

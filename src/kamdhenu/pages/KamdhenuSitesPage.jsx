@@ -9,6 +9,7 @@ import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 const EXPORT_COLUMNS = [
   { key: 'siteName', label: 'Site Name' },
@@ -202,21 +203,16 @@ export default function KamdhenuSitesPage() {
     <>
       <div className="field">
         <label className="field__label">Client</label>
-        <select
-          className="input"
+        {/* The leading empty-value entry is what clears the filter again. */}
+        <KamdhenuSelect
           value={clientFilter}
-          onChange={(e) => {
-            setClientFilter(e.target.value);
+          onChange={(v) => {
+            setClientFilter(v);
             setPage(1);
           }}
-        >
-          <option value="">All clients</option>
-          {clients.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          options={[{ value: '', label: 'All clients' }, ...clients.map((c) => ({ value: c, label: c }))]}
+          placeholder="All clients"
+        />
       </div>
       <div className="field">
         <label className="field__label">Created From</label>

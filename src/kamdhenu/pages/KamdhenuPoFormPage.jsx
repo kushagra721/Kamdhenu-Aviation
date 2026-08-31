@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../../components/icons.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 const EMPTY_ITEM = { equipmentId: '', quantity: '' };
 
@@ -27,6 +28,13 @@ export default function KamdhenuPoFormPage() {
   const [items, setItems] = useState([{ ...EMPTY_ITEM }]);
   // equipmentId → already-done qty (edit mode) so the guard is visible up front.
   const [doneByEquipment, setDoneByEquipment] = useState(new Map());
+
+  // Built once rather than inside the row map: an order can carry many lines,
+  // and each would otherwise rebuild the whole equipment list on every render.
+  const equipmentOptions = useMemo(
+    () => equipment.map((eq) => ({ value: eq.id, label: eq.equipmentName })),
+    [equipment]
+  );
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -177,14 +185,12 @@ export default function KamdhenuPoFormPage() {
           {formError && <div className="alert alert--error">{formError}</div>}
           <div className="field">
             <label className="field__label">Site</label>
-            <select className="input" value={form.siteId} onChange={setField('siteId')}>
-              <option value="">— Select site —</option>
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.siteName}
-                </option>
-              ))}
-            </select>
+            <KamdhenuSelect
+              value={form.siteId}
+              onChange={(v) => setForm((f) => ({ ...f, siteId: v }))}
+              options={sites.map((s) => ({ value: s.id, label: s.siteName }))}
+              placeholder="— Select site —"
+            />
           </div>
           <div className="kerp-form-row">
             <div className="field">
@@ -217,18 +223,12 @@ export default function KamdhenuPoFormPage() {
                   return (
                     <tr key={i} className="kerp-table__row--static">
                       <td>
-                        <select
-                          className="input"
+                        <KamdhenuSelect
                           value={it.equipmentId}
-                          onChange={(e) => setItem(i, { equipmentId: e.target.value })}
-                        >
-                          <option value="">— Select equipment —</option>
-                          {equipment.map((eq) => (
-                            <option key={eq.id} value={eq.id}>
-                              {eq.equipmentName}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(v) => setItem(i, { equipmentId: v })}
+                          options={equipmentOptions}
+                          placeholder="— Select equipment —"
+                        />
                       </td>
                       <td>
                         <input

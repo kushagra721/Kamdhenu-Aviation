@@ -136,6 +136,26 @@ export default function KamdhenuLayout() {
   }, [dark]);
 
   /**
+   * ⚠️ THE DARK CLASS ALSO GOES ON `<body>`, AND THAT IS NOT DECORATION.
+   *
+   * `.kerp-dark` re-points the shared CSS variables, but it lives on the shell
+   * `<div>` — so anything PORTALED TO `<body>` sits outside it and picks up the
+   * light `:root` tokens instead. That is every overlay in the portal: the
+   * shared `Modal` behind the form/confirm/result dialogs, and now every
+   * dropdown, whose menu is portaled so it can escape a transformed ancestor's
+   * stacking context. In dark mode they rendered as white panels on a dark app.
+   *
+   * Mirroring the class onto `<body>` sets the tokens above the portal root, so
+   * both subtrees resolve the same values. The existing `.kerp-dark` rules match
+   * a `<body>` carrying the class with no change; the class is removed on
+   * unmount so the public marketing page is never left dark.
+   */
+  useEffect(() => {
+    document.body.classList.toggle('kerp-dark', !!dark);
+    return () => document.body.classList.remove('kerp-dark');
+  }, [dark]);
+
+  /**
    * Escape closes the mobile sidebar.
    *
    * Every other overlay here already does this (the shared `Modal` behind the

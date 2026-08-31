@@ -9,6 +9,7 @@ import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
 import { isSheetDate, groupByRef } from '../components/kamdhenuSheet.js';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 /**
  * ONE COMPONENT FOR MATERIAL IN AND MATERIAL OUT.
@@ -267,21 +268,25 @@ export default function KamdhenuVoucherListPage({ kind = 'IN' }) {
     <>
       <div className="field">
         <label className="field__label">Site</label>
-        <select className="input" value={siteId} onChange={(e) => { setSiteId(e.target.value); setPage(1); }}>
-          <option value="">All sites</option>
-          {sites.map((s) => (
-            <option key={s.id} value={s.id}>{s.siteName}</option>
-          ))}
-        </select>
+        {/* The leading empty-value entry is what clears the filter again. */}
+        <KamdhenuSelect
+          value={siteId}
+          onChange={(v) => { setSiteId(v); setPage(1); }}
+          options={[{ value: '', label: 'All sites' }, ...sites.map((s) => ({ value: s.id, label: s.siteName }))]}
+          placeholder="All sites"
+        />
       </div>
       <div className="field">
         <label className="field__label">Work Order</label>
-        <select className="input" value={poId} onChange={(e) => { setPoId(e.target.value); setPage(1); }}>
-          <option value="">All work orders</option>
-          {pos.map((p) => (
-            <option key={p.id} value={p.id}>{p.poNumber} — {p.siteName}</option>
-          ))}
-        </select>
+        <KamdhenuSelect
+          value={poId}
+          onChange={(v) => { setPoId(v); setPage(1); }}
+          options={[
+            { value: '', label: 'All work orders' },
+            ...pos.map((p) => ({ value: p.id, label: `${p.poNumber} — ${p.siteName}` })),
+          ]}
+          placeholder="All work orders"
+        />
       </div>
       <div className="field">
         <label className="field__label">From</label>

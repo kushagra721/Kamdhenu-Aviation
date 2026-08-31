@@ -7,6 +7,7 @@ import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
 import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
 
@@ -208,45 +209,47 @@ export default function KamdhenuMembersPage() {
     };
   }, []);
 
+  // The leading empty-value entry is what clears each filter — see
+  // `KamdhenuSelect`, whose placeholder is not selectable.
+  const siteFilterOptions = [
+    { value: '', label: 'All sites' },
+    ...sites.map((s) => ({ value: s.id, label: s.siteName })),
+  ];
+  const roleFilterOptions = [{ value: '', label: 'All roles' }, ...roles.map((r) => ({ value: r, label: r }))];
+  const statusFilterOptions = [
+    { value: '', label: 'All' },
+    { value: 'ACTIVE', label: 'Active' },
+    { value: 'INACTIVE', label: 'Inactive' },
+  ];
+
   const filters = (
     <>
       <div className="field">
         <label className="field__label">Site</label>
-        <select
-          className="input"
+        <KamdhenuSelect
           value={siteFilter}
-          onChange={(e) => { setSiteFilter(e.target.value); setPage(1); }}
-        >
-          <option value="">All sites</option>
-          {sites.map((s) => (
-            <option key={s.id} value={s.id}>{s.siteName}</option>
-          ))}
-        </select>
+          onChange={(v) => { setSiteFilter(v); setPage(1); }}
+          options={siteFilterOptions}
+          placeholder="All sites"
+        />
       </div>
       <div className="field">
         <label className="field__label">Role</label>
-        <select
-          className="input"
+        <KamdhenuSelect
           value={roleFilter}
-          onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }}
-        >
-          <option value="">All roles</option>
-          {roles.map((r) => (
-            <option key={r} value={r}>{r}</option>
-          ))}
-        </select>
+          onChange={(v) => { setRoleFilter(v); setPage(1); }}
+          options={roleFilterOptions}
+          placeholder="All roles"
+        />
       </div>
       <div className="field">
         <label className="field__label">Status</label>
-        <select
-          className="input"
+        <KamdhenuSelect
           value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-        >
-          <option value="">All</option>
-          <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
-        </select>
+          onChange={(v) => { setStatusFilter(v); setPage(1); }}
+          options={statusFilterOptions}
+          placeholder="All"
+        />
       </div>
     </>
   );
@@ -357,14 +360,12 @@ export default function KamdhenuMembersPage() {
         </div>
         <div className="field">
           <label className="field__label">Site (required)</label>
-          <select className="input" value={form.siteId} onChange={setField('siteId')}>
-            <option value="">— Select site —</option>
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.siteName}
-              </option>
-            ))}
-          </select>
+          <KamdhenuSelect
+            value={form.siteId}
+            onChange={(v) => setForm((f) => ({ ...f, siteId: v }))}
+            options={sites.map((s) => ({ value: s.id, label: s.siteName }))}
+            placeholder="— Select site —"
+          />
         </div>
         <div className="kerp-login-access">
           <div className="kerp-login-access__label">Login access (optional)</div>

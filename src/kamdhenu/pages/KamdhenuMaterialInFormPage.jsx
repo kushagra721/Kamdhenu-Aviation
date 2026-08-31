@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
-import Select from '../../components/Select.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../../components/icons.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 /**
  * The material picker is searchable, so the label has to carry everything
@@ -186,14 +186,12 @@ export default function KamdhenuMaterialInFormPage() {
             </div>
             <div className="field">
               <label className="field__label">Select Work Order</label>
-              <select className="input" value={poId} onChange={(e) => setPoId(e.target.value)}>
-                <option value="">— Select Work Order —</option>
-                {pos.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.poNumber} — {p.siteName}
-                  </option>
-                ))}
-              </select>
+              <KamdhenuSelect
+                value={poId}
+                onChange={setPoId}
+                options={pos.map((p) => ({ value: p.id, label: `${p.poNumber} — ${p.siteName}` }))}
+                placeholder="— Select Work Order —"
+              />
             </div>
           </div>
         </div>
@@ -216,10 +214,10 @@ export default function KamdhenuMaterialInFormPage() {
                 {items.map((it, i) => (
                   <tr key={i} className="kerp-table__row--static">
                     <td data-label="Material">
-                      {/* A native <select> is unusable past a screenful and
-                          offers no way to type past it — a material master runs
-                          to hundreds of rows. */}
-                      <Select
+                      {/* Same searchable dropdown as every other one in the
+                          portal — via `KamdhenuSelect`, not `Select` directly,
+                          or it renders 44px in a row of 50px inputs. */}
+                      <KamdhenuSelect
                         value={it.materialId}
                         onChange={(v) => setItem(i, { materialId: v })}
                         options={materialOptions}

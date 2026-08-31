@@ -13,6 +13,7 @@ import Modal from '../../components/Modal.jsx';
 import KamdhenuImportWizard from '../components/KamdhenuImportWizard.jsx';
 import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 /** The spreadsheet columns an import understands. `aliases` cover the wordings
  *  a hand-edited file is likely to use instead of ours. */
@@ -264,16 +265,13 @@ export default function KamdhenuMaterialsPage() {
     <>
       <div className="field">
         <label className="field__label">Category</label>
-        <select
-          className="input"
+        {/* The leading empty-value entry is what clears the filter again. */}
+        <KamdhenuSelect
           value={categoryFilter}
-          onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
-        >
-          <option value="">All categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
+          onChange={(v) => { setCategoryFilter(v); setPage(1); }}
+          options={[{ value: '', label: 'All categories' }, ...categories.map((c) => ({ value: c.id, label: c.name }))]}
+          placeholder="All categories"
+        />
       </div>
       <div className="field">
         <label className="field__label">Created From</label>
@@ -652,14 +650,17 @@ export default function KamdhenuMaterialsPage() {
         </div>
         <div className="field">
           <label className="field__label">Category</label>
-          <select className="input" value={form.categoryId} onChange={setField('categoryId')}>
-            <option value="">— No category —</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          {/* "No category" is a real choice here, not just a placeholder — a
+              material may legitimately have none, and it must stay pickable. */}
+          <KamdhenuSelect
+            value={form.categoryId}
+            onChange={(v) => setForm((f) => ({ ...f, categoryId: v }))}
+            options={[
+              { value: '', label: '— No category —' },
+              ...categories.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+            placeholder="— No category —"
+          />
           {showNewCategory ? (
             <div className="kerp-inline-add">
               <input

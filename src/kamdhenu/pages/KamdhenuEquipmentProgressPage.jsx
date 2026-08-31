@@ -5,6 +5,7 @@ import { kamdhenuApi } from '../../api/client.js';
 import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { CheckIcon } from '../../components/icons.jsx';
@@ -16,7 +17,14 @@ const STATUS_TAG = {
 };
 const STATUS_LABEL = { PENDING: 'Pending', IN_PROGRESS: 'In Progress', DONE: 'Done' };
 
-const STATUSES = ['', 'PENDING', 'IN_PROGRESS', 'DONE'];
+/**
+ * The Progress screen offers only the OPEN states. `OPEN` is a real server-side
+ * value ("anything not DONE"), not an empty "all" — completed units belong to
+ * the Equipment Done tab, and listing them in both made one unit look like it
+ * was in two places at once.
+ */
+const STATUSES = ['OPEN', 'PENDING', 'IN_PROGRESS'];
+const STATUS_FILTER_LABEL = { OPEN: 'All open', PENDING: 'Pending', IN_PROGRESS: 'In Progress' };
 
 const EXPORT_COLUMNS = [
   { key: 'startDate', label: 'Start Date', value: (r) => fmtDate(r.startDate) },
@@ -56,6 +64,7 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
 
   const [rows, setRows] = useState([]);
   const [sites, setSites] = useState([]);
+  const [equipment, setEquipment] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -64,10 +73,31 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
   // Staff are locked to their own site server-side; the picker is hidden for
   // them rather than shown with a single, unchangeable option.
   const [siteId, setSiteId] = useState('');
-  // Pinned, never rendered as a control, on the Done tab.
-  const [status, setStatus] = useState(doneOnly ? 'DONE' : '');
+  // Item-wise filter. Equipment is the "item" a unit belongs to, so this is the
+  // one filter that answers "how is the Towbar work going" without reading
+  // every serial on the page.
+  const [equipmentId, setEquipmentId] = useState('');
+  // Pinned, never rendered as a control, on the Done tab. On the Progress tab
+  // the resting value is OPEN rather than blank — see STATUSES.
+  const [status, setStatus] = useState(doneOnly ? 'DONE' : 'OPEN');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
+
+  // The equipment list is fetched for EVERYONE (staff included) — a supervisor
+  // is locked to their site but still works across several work types. Sites
+  // are admin-only, hence the two requests rather than one Promise.all.
+  useEffect(() => {
+    let cancelled = false;
+    kamdhenuApi.equipment
+      .listAll()
+      .then((res) => !cancelled && setEquipment(res.equipment || []))
+      .catch(() => {
+        /* the equipment filter just stays empty */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (isStaff) return undefined;
@@ -96,7 +126,13 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
     let cancelled = false;
     setLoading(true);
     kamdhenuApi
-      .equipmentProgress({ page, siteId: siteId || undefined, status: status || undefined, q: q || undefined })
+      .equipmentProgress({
+        page,
+        siteId: siteId || undefined,
+        equipmentId: equipmentId || undefined,
+        status: status || undefined,
+        q: q || undefined,
+      })
       .then((res) => {
         if (cancelled) return;
         setRows(res.equipmentProgress || []);
@@ -109,7 +145,7 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, siteId, status, q]);
+  }, [page, siteId, equipmentId, status, q]);
 
   const columns = [
     { key: 'startDate', label: 'Start Date', render: (r) => fmtDate(r.startDate) },
@@ -171,45 +207,56 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
     },
   ];
 
+  // Each list leads with its own EMPTY-VALUE entry, which is what clears the
+  // filter — a placeholder cannot be picked. Status is the exception: `OPEN` is
+  // its resting value, so there is nothing to clear back to.
+  const siteOptions = [{ value: '', label: 'All sites' }, ...sites.map((s) => ({ value: s.id, label: s.siteName }))];
+  const equipmentOptions = [
+    { value: '', label: 'All equipment' },
+    ...equipment.map((eq) => ({ value: eq.id, label: eq.equipmentName })),
+  ];
+  const statusOptions = STATUSES.map((v) => ({ value: v, label: STATUS_FILTER_LABEL[v] }));
+
   const filters = (
     <>
       {!isStaff && (
         <div className="kerp-filter-bar__field">
           <label className="field__label">Site</label>
-          <select
-            className="input"
+          <KamdhenuSelect
             value={siteId}
-            onChange={(e) => {
-              setSiteId(e.target.value);
+            onChange={(v) => {
+              setSiteId(v);
               setPage(1);
             }}
-          >
-            <option value="">All sites</option>
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.siteName}
-              </option>
-            ))}
-          </select>
+            options={siteOptions}
+            placeholder="All sites"
+          />
         </div>
       )}
+      <div className="kerp-filter-bar__field">
+        <label className="field__label">Equipment</label>
+        <KamdhenuSelect
+          value={equipmentId}
+          onChange={(v) => {
+            setEquipmentId(v);
+            setPage(1);
+          }}
+          options={equipmentOptions}
+          placeholder="All equipment"
+        />
+      </div>
       {!doneOnly && (
         <div className="kerp-filter-bar__field">
           <label className="field__label">Status</label>
-          <select
-            className="input"
+          <KamdhenuSelect
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
+            onChange={(v) => {
+              setStatus(v);
               setPage(1);
             }}
-          >
-            {STATUSES.map((s) => (
-              <option key={s || 'all'} value={s}>
-                {s ? STATUS_LABEL[s] : 'All statuses'}
-              </option>
-            ))}
-          </select>
+            options={statusOptions}
+            placeholder="All open"
+          />
         </div>
       )}
     </>
@@ -256,31 +303,39 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
             await kamdhenuApi.equipmentProgress({
               all: 1,
               siteId: siteId || undefined,
+              equipmentId: equipmentId || undefined,
               status: status || undefined,
               q: q || undefined,
             })
           ).equipmentProgress || [],
       }}
-      // The pinned DONE is not something the user chose, so it must not show as
-      // an active filter — a badge reading "1" over a drawer with one control
-      // in it says the site has been narrowed when it has not.
-      filterCount={[siteId, doneOnly ? '' : status].filter(Boolean).length}
+      // A RESTING value is not a filter the user chose, so neither the Done
+      // tab's pinned DONE nor the Progress tab's default OPEN counts towards
+      // the badge — a badge reading "1" over an untouched drawer says the list
+      // has been narrowed when it has not.
+      filterCount={[siteId, equipmentId, doneOnly || status === 'OPEN' ? '' : status].filter(Boolean).length}
       onClearFilters={() => {
         if (!isStaff) setSiteId('');
-        if (!doneOnly) setStatus('');
+        setEquipmentId('');
+        if (!doneOnly) setStatus('OPEN');
         setPage(1);
       }}
       beforeFilters={
-        /* Counts for the current site/search selection — deliberately NOT
-           narrowed by the status filter, so the four cards always add up to
-           Total. Each card also applies its status, so they double as filters. */
+        /* Counts for the current site/equipment/search selection — deliberately
+           NOT narrowed by the status filter, so the cards always add up to
+           Total. Each card also applies its status, so they double as filters.
+
+           THERE IS NO "DONE" CARD HERE ANY MORE. This screen shows open work
+           only, so that card could only ever filter the grid to nothing — and
+           the same figure is already the live badge on the Equipment Done tab
+           in the sidebar, which is where clicking it should take you. The three
+           remaining cards add up to Total for the same reason as before. */
         stats && !doneOnly ? (
           <div className="kerp-stat-row">
             {[
-              { key: '', label: 'Total Records', value: stats.total, accent: 'indigo' },
+              { key: 'OPEN', label: 'Total Records', value: stats.open, accent: 'indigo' },
               { key: 'PENDING', label: 'Pending', value: stats.pending, accent: 'amber' },
               { key: 'IN_PROGRESS', label: 'In Progress', value: stats.inProgress, accent: 'violet' },
-              { key: 'DONE', label: 'Done', value: stats.done, accent: 'emerald' },
             ].map((c) => (
               <button
                 key={c.label}

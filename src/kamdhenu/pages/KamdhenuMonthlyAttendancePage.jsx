@@ -5,6 +5,7 @@ import { selectKamdhenuAdmin } from '../../store/slices/kamdhenuAuthSlice.js';
 import { exportCsv, exportSheet } from '../components/kamdhenuExport.js';
 import KamdhenuAttendanceStats from '../components/KamdhenuAttendanceStats.jsx';
 import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -302,14 +303,18 @@ export default function KamdhenuMonthlyAttendancePage() {
           )}
 
           {isAdmin && (
-            <select
-              className="input kerp-mon__site"
-              value={siteId}
-              onChange={(e) => { setSiteId(e.target.value); setPage(1); }}
-            >
-              <option value="">All sites</option>
-              {sites.map((s) => <option key={s.id} value={s.id}>{s.siteName}</option>)}
-            </select>
+            <div className="kerp-mon__site">
+              {/* The leading empty-value entry is what clears the filter. */}
+              <KamdhenuSelect
+                value={siteId}
+                onChange={(v) => { setSiteId(v); setPage(1); }}
+                options={[
+                  { value: '', label: 'All sites' },
+                  ...sites.map((s) => ({ value: s.id, label: s.siteName })),
+                ]}
+                placeholder="All sites"
+              />
+            </div>
           )}
 
           {/* Two exports behind one control. A second top-level button would

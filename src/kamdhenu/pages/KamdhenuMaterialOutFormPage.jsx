@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
-import Select from '../../components/Select.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '../../components/icons.jsx';
 // Shared with the IN form so both pickers search on the same text — a code
 // that finds a material on one screen must find it on the other.
 import { materialOption } from './KamdhenuMaterialInFormPage.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 const EMPTY_ITEM = { materialId: '', quantity: '', remarks: '' };
 const dateInput = (iso) => (iso ? String(iso).slice(0, 10) : '');
@@ -209,14 +209,12 @@ export default function KamdhenuMaterialOutFormPage() {
             </div>
             <div className="field">
               <label className="field__label">Select Work Order</label>
-              <select className="input" value={poId} onChange={(e) => setPoId(e.target.value)}>
-                <option value="">— Select Work Order —</option>
-                {pos.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.poNumber} — {p.siteName}
-                  </option>
-                ))}
-              </select>
+              <KamdhenuSelect
+                value={poId}
+                onChange={setPoId}
+                options={pos.map((p) => ({ value: p.id, label: `${p.poNumber} — ${p.siteName}` }))}
+                placeholder="— Select Work Order —"
+              />
             </div>
           </div>
         </div>
@@ -242,10 +240,9 @@ export default function KamdhenuMaterialOutFormPage() {
                   return (
                     <tr key={i} className="kerp-table__row--static">
                       <td data-label="Material">
-                        {/* Searchable — see the note on the IN form: a native
-                            <select> cannot be typed past, and this master runs
-                            to hundreds of rows. */}
-                        <Select
+                        {/* Via `KamdhenuSelect`, not `Select` directly — see
+                            the note on the IN form. */}
+                        <KamdhenuSelect
                           value={it.materialId}
                           onChange={(v) => setItem(i, { materialId: v })}
                           options={materialOptions}

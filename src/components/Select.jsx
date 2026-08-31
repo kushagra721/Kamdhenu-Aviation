@@ -9,6 +9,9 @@ import { ChevronDownIcon, CheckIcon, SearchIcon, PlusIcon } from './icons.jsx';
  * - options: [{ value, label }]
  * - placeholder
  * - searchable: show the search box (default true)
+ * - className: extra class on the root, for a caller that needs its own sizing
+ *   (the Kamdhenu portal's `kerp-sel`, which matches `.input` rather than this
+ *   component's own smaller default)
  * - onCreateNew(query): when provided, a search that matches nothing shows an
  *   "+ Add <query>" row instead of just "No matches" (e.g. Project/Group
  *   fields on the task form — search for something that doesn't exist yet,
@@ -22,6 +25,7 @@ export default function Select({
   disabled,
   searchable = true,
   onCreateNew,
+  className = '',
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -82,14 +86,15 @@ export default function Select({
     return undefined;
   }, [open]);
 
-  const selected = options.find((o) => o.value === value);
+  const list = options || [];
+  const selected = list.find((o) => o.value === value);
   const showSearch = searchable;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter((o) => o.label.toLowerCase().includes(q));
-  }, [options, query]);
+    if (!q) return list;
+    return list.filter((o) => String(o.label).toLowerCase().includes(q));
+  }, [list, query]);
 
   const pick = (v) => {
     onChange(v);
@@ -104,7 +109,7 @@ export default function Select({
   };
 
   return (
-    <div className={`sel ${disabled ? 'sel--disabled' : ''}`} ref={ref}>
+    <div className={`sel ${className} ${disabled ? 'sel--disabled' : ''}`} ref={ref}>
       <button
         ref={btnRef}
         type="button"
@@ -121,7 +126,10 @@ export default function Select({
       {open && menuPos && createPortal(
         <div
           ref={menuRef}
-          className="sel__menu"
+          // The caller's class rides on the MENU too, not just the trigger:
+          // the menu is portaled to <body>, so a rule scoped to the wrapper
+          // could never reach it.
+          className={`sel__menu ${className}`}
           style={{ top: menuPos.top, left: menuPos.left, width: menuPos.width }}
         >
           {showSearch && (

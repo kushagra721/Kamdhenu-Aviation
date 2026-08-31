@@ -10429,10 +10429,47 @@ a.btn {
   min-width: 84px;
 }
 
-/* The searchable material picker sits in a row of `.input`s, which are 50px —
-   `.sel__btn`'s own 44px would leave it visibly short of its neighbours. */
-.kerp-items-table .sel__btn {
+/* EVERY dropdown in the Kamdhenu portal is the searchable `Select`
+   (`KamdhenuSelect`), never a native <select> — so it has to be
+   indistinguishable from the `.input` it sits beside. `.sel__btn`'s own
+   44px / 12px / 14.5px is this component's Task Pro sizing; the three values
+   below are `.input`'s. Supersedes the narrower `.kerp-items-table .sel__btn`
+   rule that covered only the voucher forms' material picker. */
+.kerp-sel .sel__btn {
   height: 50px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
+/* A disabled dropdown must read like a disabled input, not like a live one —
+   the OUT form's material picker is disabled until a work order is chosen. */
+.kerp-sel.sel--disabled .sel__btn {
+  background: var(--surface-3, var(--surface-2));
+  cursor: not-allowed;
+}
+
+/* The menu inherits the TRIGGER's width, which is right for a wide field and
+   wrong for a narrow one: the Reports filter bar's boxes are ~160px, so a
+   material called "Air Presure Gauge & Spray Gun Gauge" wrapped onto three
+   lines and the list scrolled sideways. Give it a floor, cap it at the
+   viewport so a phone can still see all of it, and let a long label wrap
+   rather than overflow — truncating a material name is worse than two lines,
+   since half of them start with the same word. */
+.sel__menu.kerp-sel {
+  min-width: min(280px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  overflow-x: hidden;
+}
+
+.sel__menu.kerp-sel .sel__option {
+  align-items: flex-start;
+  line-height: 1.35;
+}
+
+/* The tick must not be squeezed to nothing by a long, wrapping label. */
+.sel__menu.kerp-sel .sel__option > svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
 }
 
 .kerp-items-table td {

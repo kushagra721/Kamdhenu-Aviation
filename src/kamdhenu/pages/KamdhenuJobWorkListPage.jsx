@@ -4,6 +4,7 @@ import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
 import { EyeIcon, TrashIcon } from '../../components/icons.jsx';
@@ -50,8 +51,12 @@ export default function KamdhenuJobWorkListPage() {
 
   const [sites, setSites] = useState([]);
   const [pos, setPos] = useState([]);
+  const [equipment, setEquipment] = useState([]);
   const [siteId, setSiteId] = useState('');
   const [poId, setPoId] = useState('');
+  // Item-wise filter. The API already understood `equipmentId` (see
+  // `listJobWorks`); only the control was missing.
+  const [equipmentId, setEquipmentId] = useState('');
   const [status, setStatus] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -61,10 +66,11 @@ export default function KamdhenuJobWorkListPage() {
 
   // Drives the badge on the header's filter icon — search isn't counted,
   // since it has its own icon and its own visible state.
-  const activeFilterCount = [siteId, poId, status, from, to].filter(Boolean).length;
+  const activeFilterCount = [siteId, poId, equipmentId, status, from, to].filter(Boolean).length;
   const clearFilters = () => {
     setSiteId('');
     setPoId('');
+    setEquipmentId('');
     setStatus('');
     setFrom('');
     setTo('');
@@ -83,13 +89,15 @@ export default function KamdhenuJobWorkListPage() {
     let cancelled = false;
     (async () => {
       try {
-        const [sRes, poRes] = await Promise.all([
+        const [sRes, poRes, eqRes] = await Promise.all([
           kamdhenuApi.sites.listAll(),
           kamdhenuApi.purchaseOrders.listAll(),
+          kamdhenuApi.equipment.listAll(),
         ]);
         if (cancelled) return;
         setSites(sRes.sites || []);
         setPos(poRes.purchaseOrders || []);
+        setEquipment(eqRes.equipment || []);
       } catch {
         /* the filter dropdowns just stay empty */
       }
@@ -110,7 +118,10 @@ export default function KamdhenuJobWorkListPage() {
     abortRef.current = controller;
     setLoading(true);
     try {
-      const res = await kamdhenuApi.jobWorks.list({ page, q, siteId, poId, status, from, to }, { signal: controller.signal });
+      const res = await kamdhenuApi.jobWorks.list(
+        { page, q, siteId, poId, equipmentId, status, from, to },
+        { signal: controller.signal }
+      );
       setRows(res.jobWorks || []);
       setTotalPages(res.pagination?.totalPages || 1);
       setTotal(res.pagination?.total ?? 0);
@@ -126,7 +137,7 @@ export default function KamdhenuJobWorkListPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, q, siteId, poId, status, from, to]);
+  }, [page, q, siteId, poId, equipmentId, status, from, to]);
 
   const confirmDelete = async () => {
     setDeleteBusy(true);
@@ -161,58 +172,73 @@ export default function KamdhenuJobWorkListPage() {
     { key: 'status', label: 'Status', render: (r) => statusTag(r.status) },
   ];
 
+  // Every filter's option list leads with an EMPTY-VALUE entry ("All sites",
+  // "All") — that is what the user picks to clear it again. A `placeholder`
+  // cannot be selected, so dropping it would make a filter one-way.
+  const siteOptions = [{ value: '', label: 'All sites' }, ...sites.map((s) => ({ value: s.id, label: s.siteName }))];
+  const poOptions = [
+    { value: '', label: 'All work orders' },
+    ...pos.map((p) => ({ value: p.id, label: `${p.poNumber} — ${p.siteName}` })),
+  ];
+  const equipmentOptions = [
+    { value: '', label: 'All equipment' },
+    ...equipment.map((eq) => ({ value: eq.id, label: eq.equipmentName })),
+  ];
+  const statusOptions = [
+    { value: '', label: 'All' },
+    { value: 'IN_PROGRESS', label: 'In Progress' },
+    { value: 'DONE', label: 'Done' },
+  ];
+
   const filters = (
     <>
       <div className="field">
         <label className="field__label">Site</label>
-        <select
-          className="input"
+        <KamdhenuSelect
           value={siteId}
-          onChange={(e) => {
-            setSiteId(e.target.value);
+          onChange={(v) => {
+            setSiteId(v);
             setPage(1);
           }}
-        >
-          <option value="">All sites</option>
-          {sites.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.siteName}
-            </option>
-          ))}
-        </select>
+          options={siteOptions}
+          placeholder="All sites"
+        />
       </div>
       <div className="field">
         <label className="field__label">Work Order</label>
-        <select
-          className="input"
+        <KamdhenuSelect
           value={poId}
-          onChange={(e) => {
-            setPoId(e.target.value);
+          onChange={(v) => {
+            setPoId(v);
             setPage(1);
           }}
-        >
-          <option value="">All work orders</option>
-          {pos.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.poNumber} — {p.siteName}
-            </option>
-          ))}
-        </select>
+          options={poOptions}
+          placeholder="All work orders"
+        />
+      </div>
+      <div className="field">
+        <label className="field__label">Equipment</label>
+        <KamdhenuSelect
+          value={equipmentId}
+          onChange={(v) => {
+            setEquipmentId(v);
+            setPage(1);
+          }}
+          options={equipmentOptions}
+          placeholder="All equipment"
+        />
       </div>
       <div className="field">
         <label className="field__label">Status</label>
-        <select
-          className="input"
+        <KamdhenuSelect
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
+          onChange={(v) => {
+            setStatus(v);
             setPage(1);
           }}
-        >
-          <option value="">All</option>
-          <option value="IN_PROGRESS">In Progress</option>
-          <option value="DONE">Done</option>
-        </select>
+          options={statusOptions}
+          placeholder="All"
+        />
       </div>
       <div className="field">
         <label className="field__label">From</label>
@@ -265,7 +291,7 @@ export default function KamdhenuJobWorkListPage() {
         // Re-fetches unpaginated with the same filters — `rows` holds only the
         // current page, so exporting it would quietly produce a partial file.
         fetchRows: async () =>
-          (await kamdhenuApi.jobWorks.listAll({ q, siteId, poId, status, from, to })).jobWorks || [],
+          (await kamdhenuApi.jobWorks.listAll({ q, siteId, poId, equipmentId, status, from, to })).jobWorks || [],
       }}
     >
       <KamdhenuDataTable

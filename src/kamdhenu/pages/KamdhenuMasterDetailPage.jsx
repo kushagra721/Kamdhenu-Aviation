@@ -10,6 +10,7 @@ import KamdhenuPageActions from '../components/KamdhenuPageActions.jsx';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { EditIcon, TrashIcon } from '../../components/icons.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 /**
  * ONE detail page for every master record — Sites, Equipment, Members and
@@ -319,27 +320,24 @@ export default function KamdhenuMasterDetailPage({ kind }) {
                   {f.required && ' *'}
                 </label>
                 {f.kind === 'site' ? (
-                  <select
-                    className="input"
+                  <KamdhenuSelect
                     value={form.siteId || ''}
-                    onChange={(e) => setForm((s) => ({ ...s, siteId: e.target.value }))}
-                  >
-                    <option value="">Select a site</option>
-                    {sites.map((s) => (
-                      <option key={s.id} value={s.id}>{s.siteName}</option>
-                    ))}
-                  </select>
+                    onChange={(v) => setForm((s) => ({ ...s, siteId: v }))}
+                    options={sites.map((s) => ({ value: s.id, label: s.siteName }))}
+                    placeholder="Select a site"
+                  />
                 ) : f.kind === 'category' ? (
-                  <select
-                    className="input"
+                  /* "No category" is a real choice, not just a placeholder — it
+                     has to stay pickable so a category can be removed again. */
+                  <KamdhenuSelect
                     value={form.categoryId || ''}
-                    onChange={(e) => setForm((s) => ({ ...s, categoryId: e.target.value }))}
-                  >
-                    <option value="">No category</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                    onChange={(v) => setForm((s) => ({ ...s, categoryId: v }))}
+                    options={[
+                      { value: '', label: 'No category' },
+                      ...categories.map((c) => ({ value: c.id, label: c.name })),
+                    ]}
+                    placeholder="No category"
+                  />
                 ) : (
                   <input
                     className="input"

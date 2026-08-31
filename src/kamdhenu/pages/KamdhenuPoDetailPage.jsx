@@ -14,15 +14,24 @@ const esc = (s) =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
- * The Work Order Details lines. Progress = quantity put into production via job
- * work; Done = the subset actually completed; Pending is WO − Done, so work
- * that is started but unfinished still reads as pending.
+ * The Work Order Details lines. The three quantity columns PARTITION the
+ * ordered quantity — Done + Progress + Pending === WO Qty:
+ *
+ *   Progress — started via job work but not yet finished; FALLS as units
+ *              complete, which is the whole point (it used to show the
+ *              never-decreasing "ever started" figure and looked stuck).
+ *   Done     — units whose after picture is in.
+ *   Pending  — not started at all.
+ *
+ * `inProgressQty` / `inProgressPercent` are named for what they hold; the
+ * COLUMN keeps the label "Progress" the users know it by. See
+ * `kamdhenuPo.service.js#shapePo` for why the figure is a subtraction.
  */
 const PO_ITEM_COLUMNS = [
   { key: 'equipmentName', label: 'Equipment', strong: true },
   { key: 'quantity', label: 'WO Qty', render: (it) => fmtQty(it.quantity) },
-  { key: 'startedQty', label: 'Progress Qty', render: (it) => fmtQty(it.startedQty) },
-  { key: 'startedPercent', label: 'Progress %', render: (it) => `${it.startedPercent}%` },
+  { key: 'inProgressQty', label: 'Progress Qty', render: (it) => fmtQty(it.inProgressQty) },
+  { key: 'inProgressPercent', label: 'Progress %', render: (it) => `${it.inProgressPercent}%` },
   { key: 'doneQty', label: 'Done Qty', render: (it) => fmtQty(it.doneQty) },
   { key: 'donePercent', label: 'Done %', render: (it) => <KamdhenuProgress percent={it.donePercent} /> },
   { key: 'pendingQty', label: 'Pending Qty', render: (it) => fmtQty(it.pendingQty) },
@@ -210,8 +219,8 @@ export default function KamdhenuPoDetailPage() {
           footer={{
             equipmentName: 'Total',
             quantity: po.totalQty,
-            startedQty: po.totalStartedQty,
-            startedPercent: po.progressPercent,
+            inProgressQty: po.progressQty,
+            inProgressPercent: po.progressPercent,
             doneQty: po.totalDoneQty,
             donePercent: po.donePercent,
             pendingQty: po.totalPendingQty,

@@ -7,6 +7,7 @@ import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { useKerpIsMobile, useKerpIsShellMobile } from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 const STOCK_TAG = {
   OK: 'tag--success',
@@ -98,25 +99,26 @@ export default function KamdhenuStockPage() {
     <>
       <div className="field">
         <label className="field__label">Site</label>
-        <select className="input" value={siteId} onChange={(e) => setSiteId(e.target.value)} disabled={isStaff}>
-          <option value="">All sites</option>
-          {sites.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.siteName}
-            </option>
-          ))}
-        </select>
+        {/* The leading empty-value entry is what clears the filter again. */}
+        <KamdhenuSelect
+          value={siteId}
+          onChange={setSiteId}
+          options={[{ value: '', label: 'All sites' }, ...sites.map((s) => ({ value: s.id, label: s.siteName }))]}
+          placeholder="All sites"
+          disabled={isStaff}
+        />
       </div>
       <div className="field">
         <label className="field__label">Work Order</label>
-        <select className="input" value={poId} onChange={(e) => setPoId(e.target.value)}>
-          <option value="">All work orders</option>
-          {pos.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.poNumber} — {p.siteName}
-            </option>
-          ))}
-        </select>
+        <KamdhenuSelect
+          value={poId}
+          onChange={setPoId}
+          options={[
+            { value: '', label: 'All work orders' },
+            ...pos.map((p) => ({ value: p.id, label: `${p.poNumber} — ${p.siteName}` })),
+          ]}
+          placeholder="All work orders"
+        />
       </div>
       {/* Desktop keeps its inline Search field; on mobile the header's search
           icon drives the same `search` state, so this row is redundant there. */}

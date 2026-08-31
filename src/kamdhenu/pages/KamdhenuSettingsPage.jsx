@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
+import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
 // Same key/values the layout's topbar toggle uses (KamdhenuLayout.jsx) so the
 // theme picked here and the toggle stay in sync.
@@ -180,10 +181,15 @@ export default function KamdhenuSettingsPage() {
           </div>
           <div className="field">
             <label className="field__label">Theme</label>
-            <select className="input" value={form.theme} onChange={setField('theme')}>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
+            <KamdhenuSelect
+              value={form.theme}
+              onChange={(v) => setForm((f) => ({ ...f, theme: v }))}
+              options={[
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+              ]}
+              placeholder="Light"
+            />
             <span className="kerp-stock-hint">
               Uses the same setting as the ☾ toggle in the top bar; applies on the next page load.
             </span>
