@@ -4,7 +4,6 @@ import { kamdhenuApi } from '../../api/client.js';
 import KamdhenuDataTable from '../components/KamdhenuDataTable.jsx';
 import KamdhenuListPage from '../components/KamdhenuListPage.jsx';
 import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
-import KamdhenuFormModal from '../components/KamdhenuFormModal.jsx';
 import KamdhenuConfirmDialog from '../components/KamdhenuConfirmDialog.jsx';
 import KamdhenuResultDialog from '../components/KamdhenuResultDialog.jsx';
 import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
@@ -19,17 +18,6 @@ const EXPORT_COLUMNS = [
   { key: 'email', label: 'Email', value: (r) => r.email || '' },
   { key: 'status', label: 'Status', value: (r) => r.status || '' },
 ];
-
-const ROLE_SUGGESTIONS = ['Supervisor', 'Applicator', 'Mason', 'Helper', 'Carpenter', 'Electrician'];
-
-const EMPTY_FORM = {
-  name: '',
-  mobile: '',
-  role: '',
-  siteId: '',
-  email: '',
-  password: '',
-};
 
 export default function KamdhenuMembersPage() {
   const navigate = useNavigate();
@@ -64,10 +52,6 @@ export default function KamdhenuMembersPage() {
 
   const [sites, setSites] = useState([]);
 
-  const [modal, setModal] = useState(null); // null | { member? }
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState('');
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   // Refused deletes get a dialog with the reason — see `KamdhenuResultDialog`.
@@ -122,52 +106,16 @@ export default function KamdhenuMembersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openAdd = () => {
-    setForm(EMPTY_FORM);
-    setFormError('');
-    setModal({});
-  };
-
-  const openEdit = (member) => {
-    setForm({
-      name: member.name || '',
-      mobile: member.mobile || '',
-      role: member.role || '',
-      siteId: member.siteId || '',
-      email: member.email || '',
-      password: '',
-    });
-    setFormError('');
-    setModal({ member });
-  };
-
-  const submit = async () => {
-    setSaving(true);
-    setFormError('');
-    try {
-      const payload = {
-        name: form.name,
-        mobile: form.mobile || undefined,
-        role: form.role,
-        siteId: form.siteId,
-        email: form.email || undefined,
-        password: form.password || undefined,
-      };
-      if (modal.member) {
-        await kamdhenuApi.members.update(modal.member.id, payload);
-        toast.success('Member updated');
-      } else {
-        await kamdhenuApi.members.create(payload);
-        toast.success('Member created');
-      }
-      setModal(null);
-      load();
-    } catch (err) {
-      setFormError(err.message || 'Could not save the member');
-    } finally {
-      setSaving(false);
-    }
-  };
+  /**
+   * Adding and editing a member are PAGES now, not this page's modal.
+   *
+   * A member carries five document uploads alongside their details, and a
+   * dialog you scroll inside a page you cannot see is the wrong shape for that
+   * on a phone at a work site — an upload that fails halfway through a modal
+   * also has nowhere to report itself. The form keeps its own URL, so a
+   * half-finished member survives a mis-tap.
+   */
+  const openAdd = () => navigate('/kamdhenu/members/new');
 
   const confirmDelete = async () => {
     setDeleteBusy(true);
@@ -190,7 +138,6 @@ export default function KamdhenuMembersPage() {
     }
   };
 
-  const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   // Distinct roles for the filter dropdown, loaded once.
   useEffect(() => {
@@ -322,80 +269,6 @@ export default function KamdhenuMembersPage() {
         page={page}
         emptyText="No members yet — add the first one."
       />
-
-      <KamdhenuFormModal
-        onDelete={modal?.member ? () => { setDeleting(modal.member); setModal(null); } : undefined}
-        title={modal?.member ? 'Edit Member' : 'Add Member'}
-        open={!!modal}
-        onClose={() => setModal(null)}
-        onSubmit={submit}
-        submitting={saving}
-        error={formError}
-        submitLabel={modal?.member ? 'Save changes' : 'Create member'}
-      >
-        <div className="field">
-          <label className="field__label">Name</label>
-          <input className="input" value={form.name} onChange={setField('name')} autoFocus />
-        </div>
-        <div className="kerp-form-row">
-          <div className="field">
-            <label className="field__label">Mobile</label>
-            <input className="input" value={form.mobile} onChange={setField('mobile')} />
-          </div>
-          <div className="field">
-            <label className="field__label">Role</label>
-            <input
-              className="input"
-              list="kerp-member-roles"
-              placeholder="e.g. Supervisor, Painter…"
-              value={form.role}
-              onChange={setField('role')}
-            />
-            <datalist id="kerp-member-roles">
-              {ROLE_SUGGESTIONS.map((r) => (
-                <option key={r} value={r} />
-              ))}
-            </datalist>
-          </div>
-        </div>
-        <div className="field">
-          <label className="field__label">Site (required)</label>
-          <KamdhenuSelect
-            value={form.siteId}
-            onChange={(v) => setForm((f) => ({ ...f, siteId: v }))}
-            options={sites.map((s) => ({ value: s.id, label: s.siteName }))}
-            placeholder="— Select site —"
-          />
-        </div>
-        <div className="kerp-login-access">
-          <div className="kerp-login-access__label">Login access (optional)</div>
-          <div className="kerp-form-row">
-            <div className="field">
-              <input
-                className="input"
-                type="email"
-                placeholder="Email"
-                autoComplete="off"
-                value={form.email}
-                onChange={setField('email')}
-              />
-            </div>
-            <div className="field">
-              <input
-                className="input"
-                type="password"
-                placeholder="Password"
-                autoComplete="new-password"
-                value={form.password}
-                onChange={setField('password')}
-              />
-            </div>
-          </div>
-          {modal?.member && (
-            <p className="field__hint">Leave the password blank to keep the current one unchanged.</p>
-          )}
-        </div>
-      </KamdhenuFormModal>
 
       <KamdhenuResultDialog
         open={!!failure}

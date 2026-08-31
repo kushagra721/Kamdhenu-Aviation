@@ -316,6 +316,19 @@ export const kamdhenuApi = {
     create: (payload) => kamdhenuRequest('/members', { method: 'POST', body: payload }),
     update: (id, payload) => kamdhenuRequest(`/members/${id}`, { method: 'PUT', body: payload }),
     remove: (id) => kamdhenuRequest(`/members/${id}`, { method: 'DELETE' }),
+    /**
+     * A member's airside PERMIT HISTORY — one row per permit, not a field on
+     * the member. Every call is scoped by the member id in the path, and the
+     * server re-checks that a permit belongs to that member before touching it.
+     */
+    permits: {
+      list: (id) => kamdhenuRequest(`/members/${id}/permits`),
+      create: (id, payload) => kamdhenuRequest(`/members/${id}/permits`, { method: 'POST', body: payload }),
+      update: (id, permitId, payload) =>
+        kamdhenuRequest(`/members/${id}/permits/${permitId}`, { method: 'PUT', body: payload }),
+      remove: (id, permitId) =>
+        kamdhenuRequest(`/members/${id}/permits/${permitId}`, { method: 'DELETE' }),
+    },
   },
   materials: {
     list: (params, opts) => kamdhenuRequest(`/materials${qs(params)}`, opts),

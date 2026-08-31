@@ -10,21 +10,17 @@ import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
 import { CheckIcon } from '../../components/icons.jsx';
 
+/**
+ * TWO statuses, not three — a unit row exists only because a job work was
+ * created for it, so work has started on all of them by definition. See
+ * `kamdhenuEquipmentProgress.service.js` for why PENDING was removed rather
+ * than merely hidden.
+ */
 const STATUS_TAG = {
-  PENDING: 'kerp-tag--warn',
   IN_PROGRESS: 'tag--open',
   DONE: 'tag--success',
 };
-const STATUS_LABEL = { PENDING: 'Pending', IN_PROGRESS: 'In Progress', DONE: 'Done' };
-
-/**
- * The Progress screen offers only the OPEN states. `OPEN` is a real server-side
- * value ("anything not DONE"), not an empty "all" — completed units belong to
- * the Equipment Done tab, and listing them in both made one unit look like it
- * was in two places at once.
- */
-const STATUSES = ['OPEN', 'PENDING', 'IN_PROGRESS'];
-const STATUS_FILTER_LABEL = { OPEN: 'All open', PENDING: 'Pending', IN_PROGRESS: 'In Progress' };
+const STATUS_LABEL = { IN_PROGRESS: 'In Progress', DONE: 'Done' };
 
 const EXPORT_COLUMNS = [
   { key: 'startDate', label: 'Start Date', value: (r) => fmtDate(r.startDate) },
@@ -77,9 +73,15 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
   // one filter that answers "how is the Towbar work going" without reading
   // every serial on the page.
   const [equipmentId, setEquipmentId] = useState('');
-  // Pinned, never rendered as a control, on the Done tab. On the Progress tab
-  // the resting value is OPEN rather than blank — see STATUSES.
-  const [status, setStatus] = useState(doneOnly ? 'DONE' : 'OPEN');
+  /**
+   * Fixed, and no longer a control on either tab.
+   *
+   * With PENDING gone this screen lists exactly one status, so a Status picker
+   * could only offer the value already applied. `OPEN` is the server's
+   * "anything not DONE" — identical to IN_PROGRESS now, kept because it is what
+   * the endpoint documents and reads correctly if a third status ever returns.
+   */
+  const status = doneOnly ? 'DONE' : 'OPEN';
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
 
@@ -215,8 +217,6 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
     { value: '', label: 'All equipment' },
     ...equipment.map((eq) => ({ value: eq.id, label: eq.equipmentName })),
   ];
-  const statusOptions = STATUSES.map((v) => ({ value: v, label: STATUS_FILTER_LABEL[v] }));
-
   const filters = (
     <>
       {!isStaff && (
@@ -245,20 +245,6 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
           placeholder="All equipment"
         />
       </div>
-      {!doneOnly && (
-        <div className="kerp-filter-bar__field">
-          <label className="field__label">Status</label>
-          <KamdhenuSelect
-            value={status}
-            onChange={(v) => {
-              setStatus(v);
-              setPage(1);
-            }}
-            options={statusOptions}
-            placeholder="All open"
-          />
-        </div>
-      )}
     </>
   );
 
@@ -279,11 +265,6 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
               onClick: () => navigate('/kamdhenu/equipment-progress/mark-done'),
             }
       }
-      // The stat cards lead with Total Records on the Progress tab, so the meta
-      // row carries the pager alone there. With the cards gone, the count is
-      // the only thing left saying how much of it there is.
-      count={doneOnly ? (stats?.done ?? null) : undefined}
-      countLabel="Done"
       search={search}
       onSearchChange={(v) => {
         setSearch(v);
@@ -309,52 +290,26 @@ export default function KamdhenuEquipmentProgressPage({ doneOnly = false }) {
             })
           ).equipmentProgress || [],
       }}
-      // A RESTING value is not a filter the user chose, so neither the Done
-      // tab's pinned DONE nor the Progress tab's default OPEN counts towards
-      // the badge — a badge reading "1" over an untouched drawer says the list
+      // Status is fixed per tab and is not something the user chose, so it is
+      // not counted here — a badge over an untouched drawer would say the list
       // has been narrowed when it has not.
-      filterCount={[siteId, equipmentId, doneOnly || status === 'OPEN' ? '' : status].filter(Boolean).length}
+      filterCount={[siteId, equipmentId].filter(Boolean).length}
       onClearFilters={() => {
         if (!isStaff) setSiteId('');
         setEquipmentId('');
-        if (!doneOnly) setStatus('OPEN');
         setPage(1);
       }}
-      beforeFilters={
-        /* Counts for the current site/equipment/search selection — deliberately
-           NOT narrowed by the status filter, so the cards always add up to
-           Total. Each card also applies its status, so they double as filters.
-
-           THERE IS NO "DONE" CARD HERE ANY MORE. This screen shows open work
-           only, so that card could only ever filter the grid to nothing — and
-           the same figure is already the live badge on the Equipment Done tab
-           in the sidebar, which is where clicking it should take you. The three
-           remaining cards add up to Total for the same reason as before. */
-        stats && !doneOnly ? (
-          <div className="kerp-stat-row">
-            {[
-              { key: 'OPEN', label: 'Total Records', value: stats.open, accent: 'indigo' },
-              { key: 'PENDING', label: 'Pending', value: stats.pending, accent: 'amber' },
-              { key: 'IN_PROGRESS', label: 'In Progress', value: stats.inProgress, accent: 'violet' },
-            ].map((c) => (
-              <button
-                key={c.label}
-                type="button"
-                className={`stat-card kerp-stat-card kerp-stat-card--${c.accent} ${
-                  status === c.key ? 'is-active' : ''
-                }`}
-                onClick={() => {
-                  setStatus(c.key);
-                  setPage(1);
-                }}
-              >
-                <span className="kerp-stat-card__value">{c.value}</span>
-                <span className="kerp-stat-card__label">{c.label}</span>
-              </button>
-            ))}
-          </div>
-        ) : null
-      }
+      /* ONE LINE, not a stat row — "11 in progress".
+         With PENDING gone this screen lists exactly one status, so a row of
+         cards was three numbers where two said the same thing and the third
+         belonged to another tab. The count of what is actually on screen is the
+         only figure that earns its place, and `KamdhenuListPage` already has a
+         slot for it beside the pager.
+         `countLabel` must not end in "s": the shell singularises a label for a
+         count of 1, which would turn "in progress" into "in progres". */
+      count={(doneOnly ? stats?.done : stats?.inProgress) ?? null}
+      countLabel={doneOnly ? 'Done' : 'in progress'}
+      countSingular={doneOnly ? 'Done' : 'in progress'}
     >
       <div className="panel">
         <KamdhenuDataTable

@@ -46,6 +46,11 @@ export default function KamdhenuJobWorkListPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(null);
+  // Same shape and same rule as the Equipment Progress cards: a breakdown of
+  // the current site / work order / equipment / date selection, NOT narrowed by
+  // the status filter — so the cards can tell you something is waiting under
+  // the status you are not looking at.
+  const [stats, setStats] = useState(null);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
 
@@ -125,6 +130,7 @@ export default function KamdhenuJobWorkListPage() {
       setRows(res.jobWorks || []);
       setTotalPages(res.pagination?.totalPages || 1);
       setTotal(res.pagination?.total ?? 0);
+      setStats(res.stats || null);
     } catch (err) {
       // Superseded by a newer request — not an error the user caused.
       if (controller.signal.aborted || err?.name === 'AbortError') return;
@@ -284,6 +290,36 @@ export default function KamdhenuJobWorkListPage() {
       filters={filters}
       filterCount={activeFilterCount}
       onClearFilters={clearFilters}
+      beforeFilters={
+        /* Unlike Equipment Progress, these DO filter: this list really can show
+           either status, so each card is a usable shortcut and the active one
+           is highlighted. Total clears the status filter rather than being
+           inert. */
+        stats ? (
+          <div className="kerp-stat-row">
+            {[
+              { key: '', label: 'Total Job Works', value: stats.total, accent: 'indigo' },
+              { key: 'IN_PROGRESS', label: 'In Progress', value: stats.inProgress, accent: 'violet' },
+              { key: 'DONE', label: 'Done', value: stats.done, accent: 'emerald' },
+            ].map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                className={`stat-card kerp-stat-card kerp-stat-card--${c.accent} ${
+                  status === c.key ? 'is-active' : ''
+                }`}
+                onClick={() => {
+                  setStatus(c.key);
+                  setPage(1);
+                }}
+              >
+                <span className="kerp-stat-card__value">{c.value}</span>
+                <span className="kerp-stat-card__label">{c.label}</span>
+              </button>
+            ))}
+          </div>
+        ) : null
+      }
       exportConfig={{
         filename: 'job-works',
         title: 'Job Work',

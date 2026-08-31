@@ -14473,3 +14473,209 @@ a.btn {
   padding: 14px 16px;
   font-size: 15px;
 }
+
+/* ---- Member documents & permits ---------------------------------------- */
+/* A document field: one stored file, uploaded on selection. Used by the member
+   form (five of them), the member detail's Documents tab, and the permit
+   dialog — so the rules are shared rather than per-screen. */
+
+.kerp-doc-grid {
+  display: grid;
+  /* auto-fit rather than a fixed count: five documents do not divide evenly
+     into any column count, and a hardcoded 2 or 3 leaves a hole on the last
+     row at exactly one breakpoint. */
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.kerp-doc {
+  min-width: 0;
+}
+
+.kerp-doc__drop {
+  width: 100%;
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong, var(--border));
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.kerp-doc__drop:hover:not(:disabled) {
+  border-color: var(--brand);
+  color: var(--text);
+}
+
+.kerp-doc__drop:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* The error state is on the DROP ZONE, not a message below it: with five of
+   these side by side, a caption under one is easy to miss and impossible to
+   attribute at a glance. */
+.kerp-doc__drop--error {
+  border-color: var(--danger, #dc2626);
+  border-style: solid;
+}
+
+.kerp-doc__have {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 96px;
+  padding: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.kerp-doc__thumb {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.kerp-doc__thumb--sm {
+  width: 40px;
+  height: 40px;
+}
+
+/* A non-image document: type chip + real file name + size, the same shape an
+   attachment takes everywhere else in the product. It replaced a bare "Open
+   document" link, which next to four image thumbnails read as an error rather
+   than a file. */
+.kerp-docfile {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.kerp-docfile:hover {
+  border-color: var(--brand);
+}
+
+/* Inside a doc FIELD the card sits beside Replace/Delete, so it must be free to
+   shrink rather than pushing them off the row. */
+.kerp-docfile--compact {
+  flex: 1 1 auto;
+  padding: 6px 8px;
+  background: none;
+  border-color: transparent;
+}
+
+.kerp-docfile__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* `min-width: 0` above plus this is what makes a long name ellipsise instead of
+   stretching the row — a flex item defaults to its content's width. */
+.kerp-docfile__name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kerp-docfile__size {
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+.kerp-doc__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.kerp-doc__missing {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+/* Says a member predates the documents feature — findable and fixable rather
+   than quietly non-compliant. */
+.kerp-doc-warn {
+  margin-bottom: 14px;
+}
+
+/* Month stepper on the member's Attendance tab. */
+.kerp-month-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.kerp-month-nav__label {
+  font-weight: 600;
+  font-size: 13.5px;
+  min-width: 120px;
+  text-align: center;
+}
+
+.kerp-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kerp-muted {
+  color: var(--text-faint);
+}
+
+/* Form footer: right-aligned Cancel / Save. `.kerp-actions` is a page-head
+   layout and its children are full-width `.btn`s, so they need reining in —
+   see the `.btn { width: 100% }` trap noted in CLAUDE.md. */
+.kerp-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.kerp-form-actions .btn {
+  width: auto;
+  min-width: 130px;
+}
+
+@media (max-width: 720px) {
+  .kerp-doc-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .kerp-form-actions .btn {
+    flex: 1;
+    min-width: 0;
+  }
+}

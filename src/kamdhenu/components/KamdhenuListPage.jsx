@@ -67,6 +67,15 @@ export default function KamdhenuListPage({
   count, // total matching records, from the server's pagination block
   countLabel = 'Records',
   /**
+   * What to say when `count` is 1.
+   *
+   * Without it the label is singularised by stripping a trailing "s", which is
+   * right for "Records"/"Job Works" and wrong for anything that merely happens
+   * to end in one — "in progress" became "in progres". Pass this whenever the
+   * plural is not the singular plus an s.
+   */
+  countSingular = null,
+  /**
    * `{ page, totalPages, onPageChange }` — the pager, which now sits on the
    * meta row ABOVE the table rather than in the table's own footer.
    *
@@ -174,7 +183,7 @@ export default function KamdhenuListPage({
           {count != null ? (
             <div className="kerp-count">
               <strong>{count.toLocaleString()}</strong>{' '}
-              {count === 1 ? countLabel.replace(/s$/, '') : countLabel}
+              {count === 1 ? countSingular ?? countLabel.replace(/s$/, '') : countLabel}
             </div>
           ) : (
             <span />

@@ -4,6 +4,7 @@ import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import { useKerpIsMobile } from '../components/KamdhenuDataTable.jsx';
 import { fmtDate } from '../components/kamdhenuFormat.js';
+import { geoStampPhoto } from '../components/kamdhenuGeoStamp.js';
 import { ArrowLeftIcon, CheckIcon } from '../../components/icons.jsx';
 import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
@@ -104,7 +105,12 @@ export default function KamdhenuMarkDonePage() {
     setApproverUnit(null);
     setUploadingId(unitId);
     try {
-      const res = await kamdhenuApi.upload([file]);
+      // Stamped too: an approver photo is a sign-off record, and where and when
+      // somebody signed a unit off is exactly what it is asked to prove.
+      // AFTER the annotator, which flattens onto a fresh canvas and would
+      // otherwise discard the stamp.
+      const { file: stamped } = await geoStampPhoto(file);
+      const res = await kamdhenuApi.upload([stamped]);
       const url = res.files?.[0]?.url;
       if (!url) throw new Error('Upload failed');
       // The annotator's label doubles as the approver's name.
@@ -135,7 +141,17 @@ export default function KamdhenuMarkDonePage() {
     }
     setUploadingId(unitId);
     try {
-      const res = await kamdhenuApi.upload([file]);
+      /*
+       * GPS-STAMP THE AFTER PICTURE, the same as attendance and the before
+       * picture on the create form. This is the frame that completes the unit —
+       * the proof the work was finished, and finished HERE. Place, coordinates
+       * and moment are burned into the image so they travel with it.
+       *
+       * Best effort: no fix, no permission or a geocoder timeout each mean less
+       * stamp, never a lost photo (see geoStampPhoto).
+       */
+      const { file: stamped } = await geoStampPhoto(file);
+      const res = await kamdhenuApi.upload([stamped]);
       const url = res.files?.[0]?.url;
       if (!url) throw new Error('Upload failed');
       setPictures((p) => ({ ...p, [unitId]: url }));

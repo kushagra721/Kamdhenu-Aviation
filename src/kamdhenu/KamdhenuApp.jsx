@@ -18,6 +18,11 @@ const KamdhenuJobWorkFormPage = lazy(() => import('./pages/KamdhenuJobWorkFormPa
 const KamdhenuSitesPage = lazy(() => import('./pages/KamdhenuSitesPage.jsx'));
 const KamdhenuMaterialsPage = lazy(() => import('./pages/KamdhenuMaterialsPage.jsx'));
 const KamdhenuMembersPage = lazy(() => import('./pages/KamdhenuMembersPage.jsx'));
+// Members no longer use the shared master detail/modal: they carry identity
+// documents, attendance and a permit history, none of which that page can
+// express. The other four masters still use it.
+const KamdhenuMemberFormPage = lazy(() => import('./pages/KamdhenuMemberFormPage.jsx'));
+const KamdhenuMemberDetailPage = lazy(() => import('./pages/KamdhenuMemberDetailPage.jsx'));
 const KamdhenuEquipmentPage = lazy(() => import('./pages/KamdhenuEquipmentPage.jsx'));
 const KamdhenuPoListPage = lazy(() => import('./pages/KamdhenuPoListPage.jsx'));
 const KamdhenuPoFormPage = lazy(() => import('./pages/KamdhenuPoFormPage.jsx'));
@@ -109,7 +114,11 @@ export default function KamdhenuApp({ nativeEntryPath }) {
             them together makes the pairing obvious. */}
         <Route path="sites/:id" element={adminOnly(<KamdhenuMasterDetailPage kind="sites" />)} />
         <Route path="equipment/:id" element={adminOnly(<KamdhenuMasterDetailPage kind="equipment" />)} />
-        <Route path="members/:id" element={adminOnly(<KamdhenuMasterDetailPage kind="members" />)} />
+        {/* `new` and `:id/edit` are declared BEFORE `:id`, or "new" is read as
+            a member id and the detail page 404s on it. */}
+        <Route path="members/new" element={adminOnly(<KamdhenuMemberFormPage />)} />
+        <Route path="members/:id/edit" element={adminOnly(<KamdhenuMemberFormPage />)} />
+        <Route path="members/:id" element={adminOnly(<KamdhenuMemberDetailPage />)} />
         <Route path="materials/:id" element={adminOnly(<KamdhenuMasterDetailPage kind="materials" />)} />
 
         {/* Work orders (routes/API keep the historical "purchase-orders"

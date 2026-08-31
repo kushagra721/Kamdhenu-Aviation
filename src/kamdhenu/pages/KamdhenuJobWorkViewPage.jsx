@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { kamdhenuApi } from '../../api/client.js';
 import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
-import { fmtDate, fmtQty } from '../components/kamdhenuFormat.js';
+import { fmtDate, fmtDateTime, fmtQty } from '../components/kamdhenuFormat.js';
 import { ArrowLeftIcon, TrashIcon } from '../../components/icons.jsx';
 import KamdhenuThumb from '../components/KamdhenuThumb.jsx';
 import KamdhenuImageLink from '../components/KamdhenuImageLink.jsx';
@@ -235,7 +235,12 @@ export default function KamdhenuJobWorkViewPage() {
         <KamdhenuMiniList
           columns={[
             { key: 'serialNumber', label: 'Serial No', strong: true },
-            { key: 'startDate', label: 'Start Dt', render: (u) => (u.startDate ? fmtDate(u.startDate) : '—') },
+            /* The UNIT rows carry the time as well as the day. A unit's start
+               and completion are moments, not dates: "same day" and "four hours
+               apart" are different facts, and the list above this one already
+               gives the day at a glance. The job work's own header keeps the
+               compact `fmtDate`. */
+            { key: 'startDate', label: 'Start Dt', render: (u) => fmtDateTime(u.startDate) },
             {
               key: 'beforeImageUrl',
               label: 'Before Picture',
@@ -261,7 +266,7 @@ export default function KamdhenuJobWorkViewPage() {
                 </span>
               ),
             },
-            { key: 'doneDate', label: 'Done Date', render: (u) => (u.doneDate ? fmtDate(u.doneDate) : '—') },
+            { key: 'doneDate', label: 'Done Dt', render: (u) => fmtDateTime(u.doneDate) },
           ]}
           rows={units}
           emptyText="No units recorded on this job work."

@@ -16,6 +16,39 @@ export const fmtDate = (iso) => {
   return `${parts.day}-${parts.month}-${parts.year}`;
 };
 
+/**
+ * The same day, with the time of day — "31 Aug 2026, 3:32 PM".
+ *
+ * Separate from `fmtDate` rather than an option on it: `fmtDate`'s compact
+ * `01-Aug-26` is right in a dense list column, and every list in the ERP uses
+ * it. This is for the places where the exact MOMENT is the point — a unit's
+ * start and completion, where "same day" and "four hours apart" are different
+ * facts.
+ *
+ * `en-GB` for the date parts (it yields "Aug", not "Aug." or "aug") and
+ * `en-US` for the time, because several ICU builds emit a lowercase `am`/`pm`
+ * for `en-IN` — and one lowercase meridiem among uppercase ones reads as a
+ * bug. The same split the attendance card already makes.
+ */
+const DATETIME_DATE_FMT = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+});
+const DATETIME_TIME_FMT = new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+/** ISO string/Date → "31 Aug 2026, 3:32 PM" (em-dash for empty values). */
+export const fmtDateTime = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${DATETIME_DATE_FMT.format(d)}, ${DATETIME_TIME_FMT.format(d)}`;
+};
+
 const MONEY_FMT = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',

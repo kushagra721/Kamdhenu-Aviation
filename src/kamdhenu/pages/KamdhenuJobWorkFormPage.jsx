@@ -5,6 +5,7 @@ import { useKamdhenuToast } from '../components/KamdhenuToast.jsx';
 import KamdhenuImagePicker from '../components/KamdhenuImagePicker.jsx';
 import KamdhenuImageAnnotator from '../components/KamdhenuImageAnnotator.jsx';
 import { fmtQty } from '../components/kamdhenuFormat.js';
+import { geoStampPhoto } from '../components/kamdhenuGeoStamp.js';
 import { ArrowLeftIcon, TrashIcon } from '../../components/icons.jsx';
 import KamdhenuSelect from '../components/KamdhenuSelect.jsx';
 
@@ -177,7 +178,23 @@ export default function KamdhenuJobWorkFormPage() {
     setAnnotating(null);
     setUploadingIdx(idx);
     try {
-      const res = await kamdhenuApi.upload([file]);
+      /*
+       * GPS-STAMP IT BEFORE IT LEAVES THE DEVICE, exactly as attendance does.
+       *
+       * A before picture is the evidence that this unit looked like this when
+       * the work started, and it is looked at long after the day it was taken.
+       * Place, coordinates and moment burned into the frame travel with it;
+       * a row in a table beside it does not survive being forwarded or printed.
+       *
+       * AFTER the annotator, not before: the annotator flattens the serial
+       * marker onto a new canvas, which would discard a stamp applied earlier.
+       * This order also keeps it to ONE upload per unit.
+       *
+       * Best effort throughout — no fix, no permission, or a geocoder timeout
+       * all degrade to less stamp, never to a lost picture (see geoStampPhoto).
+       */
+      const { file: stamped } = await geoStampPhoto(file);
+      const res = await kamdhenuApi.upload([stamped]);
       const url = res.files?.[0]?.url;
       if (!url) throw new Error('Upload failed');
       setUnitField(idx, { beforeImageUrl: url, serialNumber: serial });
